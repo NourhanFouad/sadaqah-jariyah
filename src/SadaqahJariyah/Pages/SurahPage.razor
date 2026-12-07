@@ -34,11 +34,6 @@ else
         </div>
     </div>
 
-    @if (!string.IsNullOrEmpty(_basmala))
-    {
-        <p style="text-align:center;font-family:'AmiriQuran',serif;font-size:1.4rem;margin:1rem 0 .6rem">@_basmala</p>
-    }
-
     <div class="row wrap" style="margin:.4rem 0 .9rem;gap:.4rem">
         <button class="pill-btn @(_tafsirOpen ? "on" : "")" @onclick="ToggleTafsirAll">
             @(_tafsirOpen ? "إخفاء التفسير" : "إظهار التفسير")
@@ -115,7 +110,6 @@ else
 
     private Surah? _surah;
     private bool _loading = true;
-    private string _basmala = "";
     private string _reciter = "Alafasy_128kbps";
     private bool _tafsirOpen;
     private bool _bookmarked;
@@ -137,17 +131,6 @@ else
         if (_tafsirOpen)
         {
             foreach (var a in _surah.Ayahs) _openTafsir.Add(a.I);
-        }
-
-        // the basmala is shown from the Quran data itself, never typed here
-        if (Number != 1 && Number != 9)
-        {
-            var fatiha = await Content.GetSurahAsync(1);
-            _basmala = fatiha.Ayahs.FirstOrDefault()?.T ?? "";
-        }
-        else
-        {
-            _basmala = "";
         }
 
         var marks = await JS.InvokeAsync<string[]>("aj.get", "bookmarks", Array.Empty<string>());

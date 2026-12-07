@@ -12,6 +12,10 @@ public class Prefs
     public int LastSurah { get; private set; }
     public int LastAyah { get; private set; }
     public bool TafsirOpen { get; private set; }
+    public int RepeatAyah { get; private set; } = 1;
+    public int RepeatPasses { get; private set; } = 1;
+    public int RangeFrom { get; private set; } = 1;
+    public int RangeTo { get; private set; } = 1;
 
     public Prefs(IJSRuntime js) => _js = js;
 
@@ -22,6 +26,10 @@ public class Prefs
         LastSurah = await _js.InvokeAsync<int>("aj.get", "lastSurah", 0);
         LastAyah = await _js.InvokeAsync<int>("aj.get", "lastAyah", 0);
         TafsirOpen = await _js.InvokeAsync<bool>("aj.get", "tafsirOpen", false);
+        RepeatAyah = await _js.InvokeAsync<int>("aj.get", "repeatAyah", 1);
+        RepeatPasses = await _js.InvokeAsync<int>("aj.get", "repeatPasses", 1);
+        RangeFrom = await _js.InvokeAsync<int>("aj.get", "rangeFrom", 1);
+        RangeTo = await _js.InvokeAsync<int>("aj.get", "rangeTo", 1);
         _loaded = true;
     }
 
@@ -37,6 +45,18 @@ public class Prefs
         LastAyah = ayah;
         await _js.InvokeVoidAsync("aj.set", "lastSurah", surah);
         await _js.InvokeVoidAsync("aj.set", "lastAyah", ayah);
+    }
+
+    public async Task SetRepeatAsync(int ayah, int passes, int from, int to)
+    {
+        RepeatAyah = ayah;
+        RepeatPasses = passes;
+        RangeFrom = from;
+        RangeTo = to;
+        await _js.InvokeVoidAsync("aj.set", "repeatAyah", ayah);
+        await _js.InvokeVoidAsync("aj.set", "repeatPasses", passes);
+        await _js.InvokeVoidAsync("aj.set", "rangeFrom", from);
+        await _js.InvokeVoidAsync("aj.set", "rangeTo", to);
     }
 
     public async Task SetTafsirOpenAsync(bool open)

@@ -22,38 +22,82 @@ window.aj = (function () {
     }
 
     // ---------- audio ----------
+    // A small repeat engine: it plays [from..to] from the current list, repeats
+    // each ayah `ayahRepeat` times (0 = forever) and makes `passes` passes over
+    // the range (0 = forever). Defaults reproduce plain sequential playback.
     const audio = new Audio();
     audio.preload = "none";
     let list = [];
-    let idx = 0;
     let ref = null;
     let active = false;
+    let opt = { from: 0, to: 0, ayahRepeat: 1, passes: 1 };
+    let idx = 0;
+    let ayahPlayed = 0;
+    let passesDone = 0;
 
-    function play(urls, startIndex, dotnetRef) {
-        stop();
-        list = urls || [];
-        idx = Math.max(0, startIndex || 0);
-        ref = dotnetRef;
-        active = true;
-        current();
+    function clamp(v, lo, hi) {
+        v = Math.round(Number(v) || 0);
+        return Math.max(lo, Math.min(hi, v));
     }
 
-    function current() {
+    function play(urls, startIndex, dotnetRef) {
+        playRange(urls, { from: startIndex || 0 }, dotnetRef);
+    }
+
+    function playRange(urls, options, dotnetRef) {
+        stop();
+        list = urls || [];
+        if (!list.length) return;
+        ref = dotnetRef || null;
+        opt = Object.assign({ from: 0, to: list.length - 1, ayahRepeat: 1, passes: 1 }, options || {});
+        opt.from = clamp(opt.from, 0, list.length - 1);
+        opt.to = clamp(opt.to, opt.from, list.length - 1);
+        opt.ayahRepeat = Math.max(0, Math.round(Number(opt.ayahRepeat) || 1));
+        opt.passes = Math.max(0, Math.round(Number(opt.passes) || 1));
+        idx = opt.from;
+        ayahPlayed = 0;
+        passesDone = 0;
+        active = true;
+        start();
+    }
+
+    function start() {
         if (!active) return;
-        if (idx >= list.length) {
-            stop();
-            notify("OnPlaybackEnded", -1);
-            return;
-        }
         audio.src = list[idx];
         const p = audio.play();
         if (p && p.catch) p.catch(() => { });
         notify("OnAyahChanged", idx);
-        audio.onended = function () {
-            if (!active) return;
+        audio.onended = onEnded;
+    }
+
+    function onEnded() {
+        if (!active) return;
+        ayahPlayed += 1;
+        // 0 means "keep repeating this ayah"; anything else is a fixed count.
+        if (opt.ayahRepeat === 0 || ayahPlayed < opt.ayahRepeat) {
+            start();
+            return;
+        }
+        ayahPlayed = 0;
+        if (idx < opt.to) {
             idx += 1;
-            current();
-        };
+            start();
+            return;
+        }
+        passesDone += 1;
+        if (opt.passes === 0 || passesDone < opt.passes) {
+            idx = opt.from;
+            start();
+            return;
+        }
+        finish();
+    }
+
+    function finish() {
+        active = false;
+        audio.onended = null;
+        try { audio.pause(); } catch (e) { }
+        notify("OnPlaybackEnded", -1);
     }
 
     function notify(method, arg) {
@@ -82,6 +126,20 @@ window.aj = (function () {
         audio.volume = Math.max(0, Math.min(1, v));
     }
 
+    // Where the repeat engine is right now; used by the UI and for testing.
+    function progress() {
+        return {
+            active: active,
+            index: idx,
+            from: opt.from,
+            to: opt.to,
+            ayahRepeat: opt.ayahRepeat,
+            passes: opt.passes,
+            ayahPlayed: ayahPlayed,
+            passesDone: passesDone
+        };
+    }
+
     // ---------- misc ----------
     function copy(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -105,7 +163,7 @@ window.aj = (function () {
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    return { get, set, remove, play, stop, pause, isPlaying, setVolume, copy, scrollToId, scrollTop };
+    return { get, set, remove, play, playRange, stop, pause, isPlaying, setVolume, progress, copy, scrollToId, scrollTop };
 })();
 
 // ---------- install (PWA) ----------

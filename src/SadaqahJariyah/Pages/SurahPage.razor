@@ -80,9 +80,49 @@ else
 @if (!_loading && _surah is not null)
 {
     <div class="player">
+        @if (_repeatOpen)
+        {
+            <div class="repeat-panel">
+                <div class="repeat-row">
+                    <span class="repeat-label">تكرار الآية</span>
+                    <div class="chips">
+                        @foreach (var n in AyahRepeats)
+                        {
+                            <button class="chip @(_ayahRepeat == n ? "on" : "")" @onclick="() => SetAyahRepeatAsync(n)">
+                                @(n == 0 ? "∞" : Ar(n))
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="repeat-row">
+                    <span class="repeat-label">تكرار السورة</span>
+                    <div class="chips">
+                        @foreach (var n in PassOptions)
+                        {
+                            <button class="chip @(_passes == n ? "on" : "")" @onclick="() => SetPassesAsync(n)">
+                                @(n == 0 ? "∞" : Ar(n))
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="repeat-row">
+                    <span class="repeat-label">مقطع</span>
+                    <div class="chips">
+                        <label class="num">من <input type="number" inputmode="numeric" min="1" max="@_surah.Count" @bind="_rangeFrom" @bind:event="onchange" /></label>
+                        <label class="num">إلى <input type="number" inputmode="numeric" min="1" max="@_surah.Count" @bind="_rangeTo" @bind:event="onchange" /></label>
+                        <button class="chip on" @onclick="PlayRangeAsync">▶ شغّل المقطع</button>
+                        <button class="chip" @onclick="PlayWholeSurahAsync">السورة كاملة</button>
+                    </div>
+                </div>
+                <div class="repeat-hint">التكرار يُحفظ ويُطبَّق على كل تشغيل بعد ذلك، ويستمر بين الزيارات.</div>
+            </div>
+        }
         <div class="player-inner">
             <button class="pill-btn @(_playing ? "on" : "")" @onclick="TogglePlay">
                 @(_playing ? "⏸ إيقاف" : "▶ تشغيل السورة")
+            </button>
+            <button class="pill-btn @(_repeatOpen ? "on" : "")" @onclick="() => _repeatOpen = !_repeatOpen">
+                🔁 @RepeatSummary()
             </button>
             <select @bind="_reciter" @bind:after="OnReciterChanged">
                 @foreach (var r in Reciters)
@@ -91,7 +131,7 @@ else
                 }
             </select>
             <span class="player-title">
-                @( _playingIndex >= 0 && _playingIndex < _surah.Count ? $"الآية {_playingIndex + 1}" : "اختر قارئًا ثم شغّل" )
+                @PlaybackLabel()
             </span>
         </div>
     </div>
@@ -116,6 +156,15 @@ else
     private bool _playing;
     private int _playingIndex = -1;
     private readonly HashSet<int> _openTafsir = new();
+    private static readonly int[] AyahRepeats = { 1, 3, 5, 7, 10, 0 };
+    private static readonly int[] PassOptions = { 1, 2, 3, 5, 10, 0 };
+    private bool _repeatOpen;
+    private int _ayahRepeat = 1;
+    private int _passes = 1;
+    private int _rangeFrom = 1;
+    private int _rangeTo = 1;
+    private int _playFrom = 0;
+    private int _playTo = 0;
     private DotNetObjectReference<SurahPage>? _self;
 
     protected override async Task OnParametersSetAsync()
@@ -125,6 +174,8 @@ else
         await Prefs.LoadAsync();
         _reciter = Prefs.Reciter;
         _tafsirOpen = Prefs.TafsirOpen;
+        _ayahRepeat = Prefs.RepeatAyah;
+        _passes = Prefs.RepeatPasses;
 
         _surah = await Content.GetSurahAsync(Number);
         _openTafsir.Clear();
@@ -132,6 +183,12 @@ else
         {
             foreach (var a in _surah.Ayahs) _openTafsir.Add(a.I);
         }
+
+        // Clamp the saved range to this surah, and default it to the first ayah.
+        _rangeFrom = Math.Clamp(Prefs.RangeFrom, 1, _surah.Count);
+        _rangeTo = Math.Clamp(Prefs.RangeTo, _rangeFrom, _surah.Count);
+        _playFrom = 0;
+        _playTo = Math.Max(0, _surah.Count - 1);
 
         var marks = await JS.InvokeAsync<string[]>("aj.get", "bookmarks", Array.Empty<string>());
         _bookmarked = marks.Contains(Number.ToString());
@@ -151,10 +208,87 @@ else
 
     private async Task PlayFrom(int index)
     {
+        // Tapping تلاوة on an ayah repeats that ayah, then carries on to the end.
+        await StartAsync(index, (_surah?.Count ?? 1) - 1);
+    }
+
+    private async Task StartAsync(int fromIndex, int toIndex)
+    {
         _self ??= DotNetObjectReference.Create(this);
-        await JS.InvokeVoidAsync("aj.play", Urls().ToArray(), index, _self);
+        var opts = new
+        {
+            from = fromIndex,
+            to = toIndex,
+            ayahRepeat = _ayahRepeat,
+            passes = _passes
+        };
+        await JS.InvokeVoidAsync("aj.playRange", Urls().ToArray(), opts, _self);
         _playing = true;
-        _playingIndex = index;
+        _playingIndex = fromIndex;
+        _playFrom = fromIndex;
+        _playTo = toIndex;
+    }
+
+    private async Task PlayWholeSurahAsync()
+    {
+        await StartAsync(0, (_surah?.Count ?? 1) - 1);
+    }
+
+    private async Task PlayRangeAsync()
+    {
+        if (_surah is null) return;
+        _rangeFrom = Math.Clamp(_rangeFrom, 1, _surah.Count);
+        _rangeTo = Math.Clamp(_rangeTo, _rangeFrom, _surah.Count);
+        await SaveRepeatAsync();
+        await StartAsync(_rangeFrom - 1, _rangeTo - 1);
+    }
+
+    private async Task SetAyahRepeatAsync(int n)
+    {
+        _ayahRepeat = n;
+        await SaveRepeatAsync();
+        if (_playing) await StartAsync(Math.Max(0, _playingIndex), _playTo);
+    }
+
+    private async Task SetPassesAsync(int n)
+    {
+        _passes = n;
+        await SaveRepeatAsync();
+        if (_playing) await StartAsync(Math.Max(0, _playingIndex), _playTo);
+    }
+
+    private async Task SaveRepeatAsync()
+    {
+        await Prefs.SetRepeatAsync(_ayahRepeat, _passes, _rangeFrom, _rangeTo);
+    }
+
+    private static string Ar(int n)
+    {
+        const string digits = "٠١٢٣٤٥٦٧٨٩";
+        return string.Concat(n.ToString().Select(c => char.IsDigit(c) ? digits[c - '0'] : c));
+    }
+
+    private string RepeatSummary()
+    {
+        var parts = new List<string>();
+        if (_ayahRepeat != 1) parts.Add($"آية {(_ayahRepeat == 0 ? "∞" : Ar(_ayahRepeat))}");
+        if (_passes != 1) parts.Add($"سورة {(_passes == 0 ? "∞" : Ar(_passes))}");
+        return parts.Count == 0 ? "تكرار" : "تكرار " + string.Join(" · ", parts);
+    }
+
+    private string PlaybackLabel()
+    {
+        if (!_playing)
+        {
+            return _ayahRepeat != 1 || _passes != 1
+                ? "التكرار جاهز، اضغط تشغيل"
+                : "اختر قارئًا ثم شغّل";
+        }
+        if (_playingIndex < 0 || _surah is null || _playingIndex >= _surah.Count) return "جارٍ التشغيل";
+        var isSubRange = !(_playFrom == 0 && _playTo == _surah.Count - 1);
+        return isSubRange
+            ? $"الآية {Ar(_playingIndex + 1)} من {Ar(_playTo + 1)}"
+            : $"الآية {Ar(_playingIndex + 1)}";
     }
 
     private async Task TogglePlay()
@@ -163,6 +297,10 @@ else
         {
             await JS.InvokeVoidAsync("aj.pause");
             _playing = false;
+        }
+        else if (_playingIndex >= 0)
+        {
+            await StartAsync(Math.Max(0, _playingIndex), _playTo);
         }
         else
         {
@@ -175,7 +313,7 @@ else
         await Prefs.SetReciterAsync(_reciter);
         if (_playing)
         {
-            await PlayFrom(Math.Max(0, _playingIndex));
+            await StartAsync(Math.Max(0, _playingIndex), _playTo);
         }
     }
 

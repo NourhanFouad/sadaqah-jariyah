@@ -1,5 +1,5 @@
 // Service worker: full offline reading after the first visit.
-const CACHE = 'aj-v3';
+const CACHE = 'aj-v4';
 const PRECACHE = [
     "",
     "index.html",
@@ -159,7 +159,9 @@ self.addEventListener('activate', (e) => {
 async function networkFirst(req, fallbackUrl) {
     const c = await caches.open(CACHE);
     try {
-        const r = await fetch(req);
+        // Revalidate with the server so a deploy shows up at once instead of
+        // waiting out GitHub Pages' ten minute cache window.
+        const r = await fetch(new Request(req, { cache: 'no-cache' }));
         if (r && r.ok) c.put(req, r.clone());
         return r;
     } catch (err) {

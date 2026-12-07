@@ -60,6 +60,13 @@
     </script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="js/site.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () { });
+            });
+        }
+    </script>
 </body>
 
 </html>

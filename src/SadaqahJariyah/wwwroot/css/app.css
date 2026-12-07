@@ -39,6 +39,10 @@ body {
     src: url("../fonts/amiri-arabic.woff2") format("woff2");
 }
 
+h1:focus, h2:focus, h3:focus, h4:focus {
+    outline: none;
+}
+
 h1, h2, h3, h4 {
     margin: 0 0 .4em;
     font-weight: 700;

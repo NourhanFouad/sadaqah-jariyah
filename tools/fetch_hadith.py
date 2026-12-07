@@ -37,6 +37,10 @@ CDN = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions"
 MISH = "https://raw.githubusercontent.com/msh3ban74/mishkat-data/main"
 
 BOOKS = {
+    "bukhari": {"ar": "صحيح البخاري", "slug": "bukhari", "sharh": "sharh_bukhari.json.gz",
+                "sharh_name": "فتح الباري — الحافظ ابن حجر العسقلاني"},
+    "muslim": {"ar": "صحيح مسلم", "slug": "muslim", "sharh": "sharh_muslim.json.gz",
+               "sharh_name": "شرح النووي على صحيح مسلم — الإمام النووي"},
     "tirmidhi": {"ar": "سنن الترمذي", "slug": "tirmidhi", "sharh": "sharh_tirmidhi.json.gz",
                  "sharh_name": "تحفة الأحوذي — المباركفوري"},
     "abudawud": {"ar": "سنن أبي داود", "slug": "abudawud", "sharh": "sharh_abudawud.json.gz",
@@ -105,6 +109,10 @@ def grams(text, n=4):
     return out
 
 
+# Collections whose source record carries no per-hadith grade line.
+NO_GRADE_BOOKS = {"bukhari", "muslim"}
+
+
 def grade_is_sahih(grades):
     for g in grades or []:
         val = (g.get("grade") or "").strip().lower()
@@ -135,51 +143,69 @@ def main():
 
     items = []
     used = set()
-    for topic, keys in TOPICS:
-        taken = 0
+
+    def aligned(key, h):
+        cand = sharh.get(key, {}).get(int(h["hadithnumber"]))
+        if not cand:
+            return None
+        hg = grams(h.get("text") or "")
+        sg = norm(cand)
+        hits = sum(1 for g in list(hg)[:120] if g in sg)
+        return cand.strip() if hits >= 2 else None
+
+    order = list(BOOKS.keys())
+    for ti, (topic, keys) in enumerate(TOPICS):
+        pool = []
         for key, meta in BOOKS.items():
-            if taken >= PER_TOPIC:
-                break
             for h in books_data[key]["hadiths"]:
-                if taken >= PER_TOPIC:
-                    break
-                if not grade_is_sahih(h.get("grades")):
-                    continue
                 text = (h.get("text") or "").strip()
                 if not (MIN_LEN <= len(text) <= MAX_LEN):
                     continue
+                if key not in NO_GRADE_BOOKS and not grade_is_sahih(h.get("grades")):
+                    continue
                 ntext = norm(text)
-                if not any(norm(k) in ntext for k in keys):
+                matn = ntext[int(len(ntext) * 0.45):]
+                if not any(norm(k) in matn for k in keys):
                     continue
-                uid = f"{key}-{h['hadithnumber']}"
-                if uid in used:
-                    continue
-                # sharh alignment check
-                s_text, s_ref = None, None
-                cand = sharh.get(key, {}).get(int(h["hadithnumber"]))
-                if cand:
-                    hg = grams(text)
-                    sg = norm(cand)
-                    hits = sum(1 for g in list(hg)[:120] if g in sg)
-                    if hits >= 2:
-                        s_text = cand.strip()
-                        s_ref = meta["sharh_name"]
-                used.add(uid)
-                taken += 1
-                items.append(
-                    {
-                        "id": uid,
-                        "book": key,
-                        "bookAr": meta["ar"],
-                        "number": int(h["hadithnumber"]),
-                        "topic": topic,
-                        "text": text,
-                        "grades": [{"scholar": g.get("name", ""), "grade": g.get("grade", "")}
-                                   for g in h.get("grades") or []],
-                        "sharh": ({"text": s_text, "source": s_ref} if s_text else None),
-                        "url": f"https://sunnah.com/{meta['slug']}:{h['hadithnumber']}",
-                    }
-                )
+                pool.append((key, meta, h, aligned(key, h)))
+
+        pool.sort(key=lambda c: (0 if c[3] else 1, len(c[2].get("text") or "")))
+        # best candidate per book, then take three different books (rotating the
+        # starting point per topic) so the collection is not dominated by one book
+        best = {}
+        for key, meta, h, sharh_text in pool:
+            if key in best:
+                continue
+            best[key] = (key, meta, h, sharh_text)
+        rotated = order[ti % len(order):] + order[:ti % len(order)]
+        ranked = sorted(
+            [best[k] for k in rotated if k in best],
+            key=lambda c: (0 if c[3] else 1, rotated.index(c[0])),
+        )
+        if ti % 3 == 0 and "muslim" in best:
+            ranked = [best["muslim"]] + [r for r in ranked if r[0] != "muslim"]
+        for key, meta, h, sharh_text in ranked[:PER_TOPIC]:
+            uid = f"{key}-{h['hadithnumber']}"
+            if uid in used:
+                continue
+            used.add(uid)
+            items.append(
+                {
+                    "id": uid,
+                    "book": key,
+                    "bookAr": meta["ar"],
+                    "number": int(h["hadithnumber"]),
+                    "topic": topic,
+                    "text": (h.get("text") or "").strip(),
+                    "grades": [{"scholar": g.get("name", ""), "grade": g.get("grade", "")}
+                               for g in h.get("grades") or []],
+                    "gradeNote": ("المصدر لا يذكر تصنيفًا منفردًا لهذا الحديث؛ "
+                                  "التصنيف عنده للكتاب نفسه: " + meta["ar"])
+                                 if key in NO_GRADE_BOOKS else None,
+                    "sharh": ({"text": sharh_text, "source": meta["sharh_name"]} if sharh_text else None),
+                    "url": f"https://sunnah.com/{meta['slug']}:{h['hadithnumber']}",
+                }
+            )
 
     doc = {
         "topics": [t for t, _ in TOPICS],

@@ -33,7 +33,15 @@ else
                 {
                     <span class="chip gold">@g.GradeValue · @g.Scholar</span>
                 }
+                @if (!string.IsNullOrEmpty(h.GradeNote))
+                {
+                    <span class="chip">التصنيف: كما يذكره المصدر</span>
+                }
             </div>
+            @if (!string.IsNullOrEmpty(h.GradeNote))
+            {
+                <p class="tiny muted" style="margin:0 0 .5rem">@h.GradeNote</p>
+            }
             <div class="hadith-text">@h.Text</div>
 
             @if (h.Sharh is not null)

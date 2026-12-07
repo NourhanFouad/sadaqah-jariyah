@@ -51,6 +51,7 @@ public class HadithItem
     public string Topic { get; set; } = "";
     public string Text { get; set; } = "";
     public List<Grade> Grades { get; set; } = new();
+    public string? GradeNote { get; set; }
     public Sharh? Sharh { get; set; }
     public string Url { get; set; } = "";
 }

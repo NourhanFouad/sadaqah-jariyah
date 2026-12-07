@@ -22,22 +22,37 @@ window.aj = (function () {
     }
 
     // ---------- audio ----------
-    // A small repeat engine: it plays [from..to] from the current list, repeats
-    // each ayah `ayahRepeat` times (0 = forever) and makes `passes` passes over
-    // the range (0 = forever). Defaults reproduce plain sequential playback.
-    const audio = new Audio();
-    audio.preload = "none";
+    // Repeat engine for memorisation: plays [from..to] from the list, repeating
+    // each ayah `ayahRepeat` times (0 = forever), making `passes` passes over the
+    // range (0 = forever), optionally pausing `gapMs` after each ayah for the
+    // listener to recite back. Defaults reproduce plain sequential playback.
+    const player = new Audio();
+    player.preload = "auto";
+    // Preloads the next ayah so the join between ayat is as tight as the browser
+    // allows (tarbit): the next file is already buffered when this one ends.
+    const pre = new Audio();
+    pre.preload = "auto";
+    pre.muted = true;
+
     let list = [];
     let ref = null;
     let active = false;
-    let opt = { from: 0, to: 0, ayahRepeat: 1, passes: 1 };
+    let opt = { from: 0, to: 0, ayahRepeat: 1, passes: 1, gapMs: 0 };
     let idx = 0;
     let ayahPlayed = 0;
     let passesDone = 0;
+    let gapTimer = null;
+    let lastEndAt = 0;
+    let lastGapMs = null;
 
     function clamp(v, lo, hi) {
         v = Math.round(Number(v) || 0);
         return Math.max(lo, Math.min(hi, v));
+    }
+
+    function count(v) {
+        // 0 is meaningful here ("forever"), so it must not fall back to 1.
+        return Number(v) === 0 ? 0 : Math.max(1, Math.round(Number(v) || 1));
     }
 
     function play(urls, startIndex, dotnetRef) {
@@ -49,11 +64,12 @@ window.aj = (function () {
         list = urls || [];
         if (!list.length) return;
         ref = dotnetRef || null;
-        opt = Object.assign({ from: 0, to: list.length - 1, ayahRepeat: 1, passes: 1 }, options || {});
+        opt = Object.assign({ from: 0, to: list.length - 1, ayahRepeat: 1, passes: 1, gapMs: 0 }, options || {});
         opt.from = clamp(opt.from, 0, list.length - 1);
         opt.to = clamp(opt.to, opt.from, list.length - 1);
-        opt.ayahRepeat = Math.max(0, Math.round(Number(opt.ayahRepeat) || 1));
-        opt.passes = Math.max(0, Math.round(Number(opt.passes) || 1));
+        opt.ayahRepeat = count(opt.ayahRepeat);
+        opt.passes = count(opt.passes);
+        opt.gapMs = Math.max(0, Math.round(Number(opt.gapMs) || 0));
         idx = opt.from;
         ayahPlayed = 0;
         passesDone = 0;
@@ -61,19 +77,37 @@ window.aj = (function () {
         start();
     }
 
+    function nextIndex() {
+        if (idx < opt.to) return idx + 1;
+        if (opt.passes === 0 || passesDone + 1 < opt.passes) return opt.from;
+        return null;
+    }
+
     function start() {
         if (!active) return;
-        audio.src = list[idx];
-        const p = audio.play();
+        if (lastEndAt) {
+            // How tight the join between two ayat actually was.
+            lastGapMs = Math.round(performance.now() - lastEndAt);
+            lastEndAt = 0;
+        }
+        player.src = list[idx];
+        const p = player.play();
         if (p && p.catch) p.catch(() => { });
         notify("OnAyahChanged", idx);
-        audio.onended = onEnded;
+        player.onended = onEnded;
+        const nxt = nextIndex();
+        if (nxt !== null && list[nxt]) {
+            try {
+                pre.src = list[nxt];
+                pre.load();
+            } catch (e) { }
+        }
     }
 
     function onEnded() {
         if (!active) return;
+        lastEndAt = performance.now();
         ayahPlayed += 1;
-        // 0 means "keep repeating this ayah"; anything else is a fixed count.
         if (opt.ayahRepeat === 0 || ayahPlayed < opt.ayahRepeat) {
             start();
             return;
@@ -81,22 +115,36 @@ window.aj = (function () {
         ayahPlayed = 0;
         if (idx < opt.to) {
             idx += 1;
-            start();
+            advance();
             return;
         }
         passesDone += 1;
         if (opt.passes === 0 || passesDone < opt.passes) {
             idx = opt.from;
-            start();
+            notify("OnPass", passesDone);
+            advance();
             return;
         }
         finish();
     }
 
+    function advance() {
+        if (opt.gapMs > 0) {
+            notify("OnGap", Math.round(opt.gapMs / 1000));
+            gapTimer = setTimeout(function () {
+                gapTimer = null;
+                start();
+            }, opt.gapMs);
+            return;
+        }
+        start();
+    }
+
     function finish() {
         active = false;
-        audio.onended = null;
-        try { audio.pause(); } catch (e) { }
+        player.onended = null;
+        if (gapTimer) { clearTimeout(gapTimer); gapTimer = null; }
+        try { player.pause(); } catch (e) { }
         notify("OnPlaybackEnded", -1);
     }
 
@@ -108,22 +156,25 @@ window.aj = (function () {
 
     function stop() {
         active = false;
-        try { audio.pause(); } catch (e) { }
-        audio.onended = null;
-        try { audio.removeAttribute("src"); } catch (e) { }
+        if (gapTimer) { clearTimeout(gapTimer); gapTimer = null; }
+        try { player.pause(); } catch (e) { }
+        player.onended = null;
+        try { player.removeAttribute("src"); } catch (e) { }
+        try { pre.removeAttribute("src"); } catch (e) { }
     }
 
     function pause() {
         active = false;
-        try { audio.pause(); } catch (e) { }
+        if (gapTimer) { clearTimeout(gapTimer); gapTimer = null; }
+        try { player.pause(); } catch (e) { }
     }
 
     function isPlaying() {
-        return active && !audio.paused;
+        return active && !player.paused;
     }
 
     function setVolume(v) {
-        audio.volume = Math.max(0, Math.min(1, v));
+        player.volume = Math.max(0, Math.min(1, v));
     }
 
     // Where the repeat engine is right now; used by the UI and for testing.
@@ -135,8 +186,10 @@ window.aj = (function () {
             to: opt.to,
             ayahRepeat: opt.ayahRepeat,
             passes: opt.passes,
+            gapMs: opt.gapMs,
             ayahPlayed: ayahPlayed,
-            passesDone: passesDone
+            passesDone: passesDone,
+            lastGapMs: lastGapMs
         };
     }
 

@@ -1,5 +1,5 @@
 // Service worker: full offline reading after the first visit.
-const CACHE = 'aj-v4';
+const CACHE = 'aj-v5';
 const PRECACHE = [
     "",
     "index.html",

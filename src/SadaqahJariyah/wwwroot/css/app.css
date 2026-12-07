@@ -824,3 +824,21 @@ details.seerah-sec[open] summary {
         background: #16261f;
     }
 }
+
+/* ---------- memorisation concealment (visual only, audio is untouched) ---------- */
+.ayah-text {
+    transition: filter .35s ease, opacity .35s ease;
+}
+
+.ayah-text.conceal-1 {
+    filter: blur(2.5px);
+}
+
+.ayah-text.conceal-2 {
+    filter: blur(5px);
+    opacity: .8;
+}
+
+.ayah-text.conceal-3 {
+    visibility: hidden;
+}

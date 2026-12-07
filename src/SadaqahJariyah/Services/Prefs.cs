@@ -16,6 +16,8 @@ public class Prefs
     public int RepeatPasses { get; private set; } = 1;
     public int RangeFrom { get; private set; } = 1;
     public int RangeTo { get; private set; } = 1;
+    public string HifzMode { get; private set; } = "listen";
+    public int GapSeconds { get; private set; }
 
     public Prefs(IJSRuntime js) => _js = js;
 
@@ -30,6 +32,8 @@ public class Prefs
         RepeatPasses = await _js.InvokeAsync<int>("aj.get", "repeatPasses", 1);
         RangeFrom = await _js.InvokeAsync<int>("aj.get", "rangeFrom", 1);
         RangeTo = await _js.InvokeAsync<int>("aj.get", "rangeTo", 1);
+        HifzMode = await _js.InvokeAsync<string>("aj.get", "hifzMode", "listen");
+        GapSeconds = await _js.InvokeAsync<int>("aj.get", "gapSeconds", 0);
         _loaded = true;
     }
 
@@ -57,6 +61,14 @@ public class Prefs
         await _js.InvokeVoidAsync("aj.set", "repeatPasses", passes);
         await _js.InvokeVoidAsync("aj.set", "rangeFrom", from);
         await _js.InvokeVoidAsync("aj.set", "rangeTo", to);
+    }
+
+    public async Task SetHifzAsync(string mode, int gapSeconds)
+    {
+        HifzMode = mode;
+        GapSeconds = gapSeconds;
+        await _js.InvokeVoidAsync("aj.set", "hifzMode", mode);
+        await _js.InvokeVoidAsync("aj.set", "gapSeconds", gapSeconds);
     }
 
     public async Task SetTafsirOpenAsync(bool open)

@@ -47,7 +47,7 @@ else
     @foreach (var a in _surah.Ayahs)
     {
         <div class="ayah @(_playingIndex == a.I - 1 ? "playing" : "")" id="@($"a{a.I}")">
-            <div class="ayah-text">@a.T</div>
+            <div class="ayah-text @ConcealClass(a)">@a.T</div>
             <div class="ayah-bar">
                 <span class="ayah-num">@a.I</span>
                 <button class="pill-btn" @onclick="() => PlayFrom(a.I - 1)">▶ تلاوة</button>
@@ -114,6 +114,27 @@ else
                         <button class="chip" @onclick="PlayWholeSurahAsync">السورة كاملة</button>
                     </div>
                 </div>
+                <div class="repeat-row">
+                    <span class="repeat-label">التسميع</span>
+                    <div class="chips">
+                        <button class="chip @(_mode == ModeListen ? "on" : "")" @onclick="() => SetModeAsync(ModeListen)">🎧 استماع</button>
+                        <button class="chip @(_mode == ModeConceal ? "on" : "")" @onclick="() => SetModeAsync(ModeConceal)">👁 حجب تدريجي</button>
+                        <button class="chip @(_mode == ModeRecite ? "on" : "")" @onclick="() => SetModeAsync(ModeRecite)">🗣 آية بآية</button>
+                    </div>
+                </div>
+                <div class="repeat-row">
+                    <span class="repeat-label">وقفة التسميع</span>
+                    <div class="chips">
+                        @foreach (var g in GapOptions)
+                        {
+                            <button class="chip @(_gapSeconds == g ? "on" : "")" @onclick="() => SetGapAsync(g)">@(g == 0 ? "بدون" : Ar(g) + "ث")</button>
+                        }
+                        @if (_resumeAt > 0)
+                        {
+                            <button class="chip on" @onclick="ResumeAsync">متابعة من الآية @Ar(_resumeAt)</button>
+                        }
+                    </div>
+                </div>
                 <div class="repeat-hint">التكرار يُحفظ ويُطبَّق على كل تشغيل بعد ذلك، ويستمر بين الزيارات.</div>
             </div>
         }
@@ -158,6 +179,15 @@ else
     private readonly HashSet<int> _openTafsir = new();
     private static readonly int[] AyahRepeats = { 1, 3, 5, 7, 10, 0 };
     private static readonly int[] PassOptions = { 1, 2, 3, 5, 10, 0 };
+    private static readonly int[] GapOptions = { 0, 3, 5, 8 };
+    private const string ModeListen = "listen";
+    private const string ModeConceal = "conceal";
+    private const string ModeRecite = "recite";
+    private string _mode = ModeListen;
+    private int _gapSeconds;
+    private int _conceal;
+    private int _resumeAt;
+    private int _gapLeft;
     private bool _repeatOpen;
     private int _ayahRepeat = 1;
     private int _passes = 1;
@@ -176,6 +206,9 @@ else
         _tafsirOpen = Prefs.TafsirOpen;
         _ayahRepeat = Prefs.RepeatAyah;
         _passes = Prefs.RepeatPasses;
+        _mode = Prefs.HifzMode;
+        _gapSeconds = Prefs.GapSeconds;
+        _conceal = 0;
 
         _surah = await Content.GetSurahAsync(Number);
         _openTafsir.Clear();
@@ -189,6 +222,9 @@ else
         _rangeTo = Math.Clamp(Prefs.RangeTo, _rangeFrom, _surah.Count);
         _playFrom = 0;
         _playTo = Math.Max(0, _surah.Count - 1);
+
+        var saved = await JS.InvokeAsync<int>("aj.get", $"hifz{Number}", 0);
+        _resumeAt = saved > 0 && saved <= _surah.Count ? saved : 0;
 
         var marks = await JS.InvokeAsync<string[]>("aj.get", "bookmarks", Array.Empty<string>());
         _bookmarked = marks.Contains(Number.ToString());
@@ -220,7 +256,8 @@ else
             from = fromIndex,
             to = toIndex,
             ayahRepeat = _ayahRepeat,
-            passes = _passes
+            passes = _passes,
+            gapMs = _mode == ModeRecite ? _gapSeconds * 1000 : 0
         };
         await JS.InvokeVoidAsync("aj.playRange", Urls().ToArray(), opts, _self);
         _playing = true;
@@ -257,6 +294,36 @@ else
         if (_playing) await StartAsync(Math.Max(0, _playingIndex), _playTo);
     }
 
+    private async Task SetModeAsync(string mode)
+    {
+        _mode = mode;
+        _conceal = 0;
+        if (mode == ModeRecite && _gapSeconds == 0) _gapSeconds = 5;
+        await Prefs.SetHifzAsync(_mode, _gapSeconds);
+        if (_playing) await StartAsync(Math.Max(0, _playingIndex), _playTo);
+    }
+
+    private async Task SetGapAsync(int g)
+    {
+        _gapSeconds = g;
+        await Prefs.SetHifzAsync(_mode, _gapSeconds);
+        if (_playing && _mode == ModeRecite) await StartAsync(Math.Max(0, _playingIndex), _playTo);
+    }
+
+    private async Task ResumeAsync()
+    {
+        if (_surah is null) return;
+        var from = Math.Clamp(_resumeAt, 1, _surah.Count);
+        await StartAsync(from - 1, _playTo >= from - 1 ? _playTo : _surah.Count - 1);
+    }
+
+    private string ConcealClass(Ayah a)
+    {
+        if (_mode != ModeConceal || !_playing || _conceal <= 0) return "";
+        if (a.I - 1 < _playFrom || a.I - 1 > _playTo) return "";
+        return $"conceal-{Math.Clamp(_conceal, 1, 3)}";
+    }
+
     private async Task SaveRepeatAsync()
     {
         await Prefs.SetRepeatAsync(_ayahRepeat, _passes, _rangeFrom, _rangeTo);
@@ -278,6 +345,7 @@ else
 
     private string PlaybackLabel()
     {
+        if (_playing && _gapLeft > 0) return $"تسميع… {Ar(_gapLeft)}";
         if (!_playing)
         {
             return _ayahRepeat != 1 || _passes != 1
@@ -318,12 +386,31 @@ else
     }
 
     [JSInvokable]
+    public void OnPass(int passesDone)
+    {
+        if (_mode == ModeConceal)
+        {
+            _conceal = Math.Clamp(passesDone, 1, 3);
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public void OnGap(int seconds)
+    {
+        _gapLeft = seconds;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
     public void OnAyahChanged(int index)
     {
+        _gapLeft = 0;
         _playingIndex = index;
         if (_surah is not null && index >= 0 && index < _surah.Count)
         {
             _ = Prefs.SetLastReadAsync(Number, index + 1);
+            _ = JS.InvokeVoidAsync("aj.set", $"hifz{Number}", index + 1);
             _ = JS.InvokeVoidAsync("aj.scrollToId", $"a{index + 1}");
         }
         StateHasChanged();

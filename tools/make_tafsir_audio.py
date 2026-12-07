@@ -46,9 +46,9 @@ def split_parts(text: str, limit: int = 55):
         parts.append(cur)
     out = []
     for part in parts:
-        while len(part) > limit * 2:
-            out.append(part[: limit * 2])
-            part = part[limit * 2 :]
+        while len(part) > 80:
+            out.append(part[:80])
+            part = part[80:]
         if part:
             out.append(part)
     return out
@@ -85,7 +85,7 @@ def main():
         voice = VoiceTutTTS.from_pretrained(device="cpu", dtype="float32")
 
     started = time.time()
-    rate = 0.55  # seconds of compute per character, refined as parts finish
+    rate = 0.6  # running average seconds of compute per character
     total_bytes = total_secs = total_chars = 0
     for n in range(args.start, args.end + 1):
         surah = json.load(open(os.path.join(DATA, f"{n:03d}.json"), encoding="utf-8"))
@@ -100,7 +100,7 @@ def main():
             if os.path.exists(dst) and not args.force:
                 sbytes += os.path.getsize(dst)
                 continue
-            partdir = os.path.join(OUT, ".parts", f"{n:03d}")
+            partdir = os.path.join(OUT, ".parts", "v2", f"{n:03d}")
             os.makedirs(partdir, exist_ok=True)
             parts = split_parts(text)
             part_files = []
@@ -111,7 +111,7 @@ def main():
                     if ok_wav(pf):
                         continue
                     os.unlink(pf)
-                if args.budget and (time.time() - started) + len(part) * rate * 1.15 > args.budget:
+                if args.budget and (time.time() - started) + len(part) * rate * 1.05 > args.budget:
                     print(f"budget reached after {round(time.time() - started)}s "
                           f"({rate:.2f} s/char, next part {len(part)} chars)", flush=True)
                     return

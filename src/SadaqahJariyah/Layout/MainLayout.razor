@@ -20,6 +20,31 @@
     </header>
 
     <main>
+        @if (_showInstall)
+        {
+            <div class="install-bar">
+                <div class="install-text">
+                    <b>ثبّت التطبيق على شاشتك الرئيسية</b>
+                    <span>يفتح بملء الشاشة، ويعمل دون إنترنت بعد أول فتح.</span>
+                </div>
+                @if (_ios)
+                {
+                    <button class="pill-btn on" @onclick="() => _iosHelp = !_iosHelp">كيف؟</button>
+                }
+                else
+                {
+                    <button class="pill-btn on" @onclick="InstallAsync">تثبيت</button>
+                }
+                <button class="pill-btn" @onclick="DismissAsync">لاحقًا</button>
+            </div>
+            @if (_ios && _iosHelp)
+            {
+                <div class="card small" style="margin-top:-.4rem">
+                    على الآيفون والآيباد: افتح الموقع في سفاري، اضغط زر المشاركة (المربع مع السهم)،
+                    ثم «إضافة إلى الشاشة الرئيسية».
+                </div>
+            }
+        }
         @Body
     </main>
 
@@ -31,6 +56,42 @@
 </div>
 
 @code {
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private bool _showInstall;
+    private bool _ios;
+    private bool _iosHelp;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var standalone = await JS.InvokeAsync<bool>("ajInstall.isStandalone");
+            var dismissed = await JS.InvokeAsync<bool>("aj.get", "installDismissed", false);
+            _ios = await JS.InvokeAsync<bool>("ajInstall.isIos");
+            var canPrompt = await JS.InvokeAsync<bool>("ajInstall.canPrompt");
+            _showInstall = !standalone && !dismissed && (canPrompt || _ios);
+            if (_showInstall) StateHasChanged();
+        }
+        catch
+        {
+            // JS not ready: no install bar, the site works either way
+        }
+    }
+
+    private async Task InstallAsync()
+    {
+        try { await JS.InvokeVoidAsync("ajInstall.prompt"); } catch { }
+        _showInstall = false;
+    }
+
+    private async Task DismissAsync()
+    {
+        _showInstall = false;
+        try { await JS.InvokeVoidAsync("aj.set", "installDismissed", true); } catch { }
+    }
+
     private record NavItem(string Href, string Label);
 
     private readonly NavItem[] Items =

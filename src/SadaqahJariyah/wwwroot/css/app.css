@@ -688,3 +688,40 @@ details.seerah-sec[open] summary {
         background: rgba(16, 25, 23, .97);
     }
 }
+
+/* ---------- install bar ---------- */
+.install-bar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+    background: #eef6f1;
+    border: 1px solid #cfe3d7;
+    border-radius: 14px;
+    padding: .6rem .8rem;
+    margin-bottom: .8rem;
+}
+
+.install-text {
+    flex: 1;
+    min-width: 12rem;
+    font-size: .82rem;
+    line-height: 1.6;
+}
+
+    .install-text b {
+        display: block;
+        font-size: .88rem;
+        color: var(--green);
+    }
+
+    .install-text span {
+        color: var(--ink-soft);
+    }
+
+@media (prefers-color-scheme: dark) {
+    .install-bar {
+        background: #16261f;
+        border-color: #2d5a45;
+    }
+}

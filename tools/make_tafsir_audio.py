@@ -54,6 +54,15 @@ def split_parts(text: str, limit: int = 55):
     return out
 
 
+def ok_wav(path: str) -> bool:
+    """A part file left by a killed run can be truncated; never reuse one."""
+    try:
+        with wave.open(path) as wf:
+            return wf.getnframes() > 0
+    except Exception:
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="start", type=int, default=1)
@@ -98,7 +107,9 @@ def main():
                 pf = os.path.join(partdir, f"{ayah['i']:03d}_{i:02d}.wav")
                 part_files.append(pf)
                 if os.path.exists(pf):
-                    continue
+                    if ok_wav(pf):
+                        continue
+                    os.unlink(pf)
                 if args.budget and time.time() - started > args.budget:
                     print(f"budget reached after {round(time.time() - started)}s", flush=True)
                     return

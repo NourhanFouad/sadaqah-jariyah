@@ -1,0 +1,126 @@
+@page "/search"
+@inject ContentService Content
+@inject NavigationManager Nav
+
+<PageTitle>البحث — @SiteInfo.SiteTitle</PageTitle>
+
+<h1>البحث</h1>
+
+<div class="searchbox" style="margin:.7rem 0 1rem">
+    <span>🔍</span>
+    <input type="search" placeholder="ابحث في آيات المصحف والأحاديث والأذكار" @bind="_query" @bind:event="oninput" @bind:after="RunAsync" />
+</div>
+
+@if (_busy)
+{
+    <div class="spinner"></div>
+}
+else if (!string.IsNullOrWhiteSpace(_query) && _query.Trim().Length >= 2)
+{
+    <p class="small muted">@_quranHits.Count نتيجة في المصحف · @_hadithHits.Count في الأحاديث · @_adhkarHits.Count في الأذكار</p>
+
+    @if (_quranHits.Any())
+    {
+        <div class="section-title"><h2>من المصحف</h2></div>
+        @foreach (var hit in _quranHits)
+        {
+            <a class="card" href="@($"quran/{hit.S}#a{hit.A}")" style="display:block">
+                <div class="row wrap" style="gap:.35rem;margin-bottom:.3rem">
+                    <span class="chip green">@NameOf(hit.S) — @hit.S:@hit.A</span>
+                </div>
+                <div style="font-family:'AmiriQuran',serif;font-size:1.15rem;line-height:2">@hit.Text</div>
+            </a>
+        }
+    }
+
+    @if (_hadithHits.Any())
+    {
+        <div class="section-title"><h2>من الأحاديث</h2></div>
+        @foreach (var h in _hadithHits)
+        {
+            <a class="card" href="hadith" style="display:block">
+                <div class="row wrap" style="gap:.35rem;margin-bottom:.3rem">
+                    <span class="chip green">@h.BookAr — @h.Number</span>
+                    <span class="chip">@h.Topic</span>
+                </div>
+                <div class="small">@Trim(h.Text, 180)</div>
+            </a>
+        }
+    }
+
+    @if (_adhkarHits.Any())
+    {
+        <div class="section-title"><h2>من الأذكار</h2></div>
+        @foreach (var d in _adhkarHits)
+        {
+            <a class="card" href="adhkar" style="display:block">
+                <div class="chip green" style="margin-bottom:.3rem">@d.Cat</div>
+                <div class="small">@Trim(string.Join(" ", d.Texts), 180)</div>
+            </a>
+        }
+    }
+
+    @if (!_quranHits.Any() && !_hadithHits.Any() && !_adhkarHits.Any())
+    {
+        <p class="muted">لا نتائج. جرّب كلمة أخرى، أو ابحث بدون تشكيل.</p>
+    }
+}
+
+@code {
+    private string _query = "";
+    private bool _busy;
+    private List<Hit> _quranHits = new();
+    private List<HadithItem> _hadithHits = new();
+    private List<DhikrItem> _adhkarHits = new();
+    private List<SurahIndexItem> _index = new();
+
+    private record Hit(int S, int A, string Text);
+
+    private string NameOf(int s) => _index.FirstOrDefault(x => x.Number == s)?.Name ?? s.ToString();
+
+    private static string Trim(string t, int n) => t.Length <= n ? t : t[..n] + "…";
+
+    private async Task RunAsync()
+    {
+        var q = ContentService.Normalize(_query ?? "");
+        if (q.Length < 2)
+        {
+            _quranHits.Clear(); _hadithHits.Clear(); _adhkarHits.Clear();
+            return;
+        }
+
+        _busy = true;
+        _index = await Content.GetSurahIndexAsync();
+
+        var entries = await Content.GetQuranSearchAsync();
+        var quran = new List<Hit>();
+        foreach (var e in entries)
+        {
+            if (e.X.Contains(q, StringComparison.Ordinal))
+            {
+                quran.Add(new Hit(e.S, e.A, await AyahTextAsync(e.S, e.A)));
+                if (quran.Count >= 40) break;
+            }
+        }
+        _quranHits = quran;
+
+        var hadith = await Content.GetHadithAsync();
+        _hadithHits = hadith.Items
+            .Where(h => ContentService.Normalize(h.Text).Contains(q, StringComparison.Ordinal))
+            .Take(15).ToList();
+
+        var adhkar = await Content.GetAdhkarAsync();
+        _adhkarHits = adhkar.Sections
+            .SelectMany(s => s.Items)
+            .Where(i => i.Texts.Any(t => ContentService.Normalize(t).Contains(q, StringComparison.Ordinal)))
+            .Take(10).ToList();
+
+        _busy = false;
+    }
+
+    private async Task<string> AyahTextAsync(int s, int a)
+    {
+        var surah = await Content.GetSurahAsync(s);
+        return surah.Ayahs.FirstOrDefault(x => x.I == a)?.T ?? "";
+    }
+}

@@ -1,0 +1,118 @@
+@page "/"
+@inject ContentService Content
+@inject Prefs Prefs
+@inject NavigationManager Nav
+
+<PageTitle>@SiteInfo.SiteTitle</PageTitle>
+
+<div class="hero">
+    <h1>@SiteInfo.DedicationLine</h1>
+    <p>@SiteInfo.Tagline</p>
+</div>
+
+@if (Prefs.LastSurah > 0)
+{
+    <a class="card row" href="@($"quran/{Prefs.LastSurah}#a{Math.Max(1, Prefs.LastAyah)}")" style="display:flex">
+        <span class="surah-num">@Prefs.LastSurah</span>
+        <span style="flex:1">
+            <b>متابعة القراءة</b><br />
+            <span class="small muted">@_lastName — الآية @Prefs.LastAyah</span>
+        </span>
+        <span class="chip gold">تابع ←</span>
+    </a>
+}
+
+<div class="tiles">
+    <a class="tile" href="quran">
+        <span class="ico">📖</span>
+        <b>المصحف كاملًا</b>
+        <span>١١٤ سورة بالرسم العثماني، مع التفسير الميسر والتلاوة</span>
+    </a>
+    <a class="tile" href="hadith">
+        <span class="ico">🕌</span>
+        <b>أحاديث صحيحة</b>
+        <span>مع التصنيف والتخريج والشرح</span>
+    </a>
+    <a class="tile" href="seerah">
+        <span class="ico">🌙</span>
+        <b>السيرة النبوية</b>
+        <span>فصول مرتبة على تسلسل الأحداث</span>
+    </a>
+    <a class="tile" href="adhkar">
+        <span class="ico">🤲</span>
+        <b>أذكار وأدعية</b>
+        <span>من حصن المسلم وأدعية قرآنية</span>
+    </a>
+</div>
+
+@if (_hadith is not null)
+{
+    <div class="section-title">
+        <h2>حديث اليوم</h2>
+        <a class="small" href="hadith">كل الأحاديث</a>
+    </div>
+    <div class="card">
+        <div class="row wrap" style="gap:.35rem;margin-bottom:.5rem">
+            <span class="chip green">@_hadith.BookAr @_hadith.Number</span>
+            @foreach (var g in _hadith.Grades.Take(2))
+            {
+                <span class="chip gold">@g.GradeValue — @g.Scholar</span>
+            }
+        </div>
+        <div class="hadith-text">@_hadith.Text</div>
+        <div class="ayah-bar">
+            <a class="pill-btn" href="hadith">اقرأ الشرح</a>
+            <a class="pill-btn" href="@_hadith.Url" target="_blank" rel="noopener">المصدر</a>
+        </div>
+    </div>
+}
+
+<div class="card" style="margin-top:.9rem">
+    <div class="row wrap" style="justify-content:space-between">
+        <div>
+            <b>القراءة دون اتصال</b><br />
+            <span class="small muted">حمّل نصوص المصحف مرة واحدة لتقرأها بلا إنترنت.</span>
+        </div>
+        <button class="pill-btn" @onclick="DownloadAsync" disabled="@_downloading">
+            @(_downloading ? $"{_progress} / 114" : _downloaded ? "تم التحميل ✓" : "تحميل")
+        </button>
+    </div>
+    @if (_downloading)
+    {
+        <div class="spinner"></div>
+    }
+</div>
+
+@code {
+    private HadithItem? _hadith;
+    private string _lastName = "";
+    private bool _downloading;
+    private bool _downloaded;
+    private int _progress;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Prefs.LoadAsync();
+        if (Prefs.LastSurah > 0)
+        {
+            var index = await Content.GetSurahIndexAsync();
+            _lastName = index.FirstOrDefault(s => s.Number == Prefs.LastSurah)?.Name ?? "";
+        }
+
+        var doc = await Content.GetHadithAsync();
+        if (doc.Items.Count > 0)
+        {
+            var day = DateTime.Now.DayOfYear;
+            _hadith = doc.Items[day % doc.Items.Count];
+        }
+    }
+
+    private async Task DownloadAsync()
+    {
+        _downloading = true;
+        var progress = new Progress<int>(n => { _progress = n; StateHasChanged(); });
+        await Content.PrefetchQuranAsync(progress);
+        _downloading = false;
+        _downloaded = true;
+    }
+}

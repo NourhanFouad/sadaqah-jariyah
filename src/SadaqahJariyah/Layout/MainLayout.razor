@@ -1,0 +1,53 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<div class="page">
+    <header class="topbar">
+        <div class="topbar-row">
+            <a class="brand" href="">
+                <span class="brand-mark">﷽</span>
+                <span>@SiteInfo.SiteTitle</span>
+            </a>
+            <span class="topbar-spacer"></span>
+            <a class="icon-btn" href="search" title="بحث">بحث</a>
+        </div>
+        <nav class="tabs">
+            @foreach (var item in Items)
+            {
+                <a class="@(IsActive(item.Href) ? "active" : "")" href="@item.Href">@item.Label</a>
+            }
+        </nav>
+    </header>
+
+    <main>
+        @Body
+    </main>
+
+    <footer class="site-footer">
+        <div>@SiteInfo.DedicationLine</div>
+        <div>كل النصوص من مصادرها المذكورة في <a href="sources">صفحة المصادر</a>.</div>
+        <div class="tiny">لا يحتوي الموقع على إعلانات ولا يجمع أي بيانات عن الزائر.</div>
+    </footer>
+</div>
+
+@code {
+    private record NavItem(string Href, string Label);
+
+    private readonly NavItem[] Items =
+    {
+        new("", "الرئيسية"),
+        new("quran", "المصحف"),
+        new("hadith", "الحديث"),
+        new("seerah", "السيرة"),
+        new("adhkar", "الأذكار"),
+        new("sources", "المصادر"),
+    };
+
+    private bool IsActive(string href)
+    {
+        var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
+        var target = string.IsNullOrEmpty(href) ? "/" : "/" + href;
+        if (target == "/") return path == "/" || path == "";
+        return path.StartsWith(target, StringComparison.OrdinalIgnoreCase);
+    }
+}

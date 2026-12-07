@@ -1,0 +1,15 @@
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(Layout.MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(Layout.MainLayout)">
+            <div class="card">
+                <h2>الصفحة غير موجودة</h2>
+                <p class="muted">الرابط الذي فُتح لا يؤدي إلى صفحة في الموقع.</p>
+                <a class="pill-btn" href="">العودة إلى البداية</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

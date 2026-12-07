@@ -1,0 +1,77 @@
+@page "/hadith"
+@inject ContentService Content
+
+<PageTitle>الأحاديث — @SiteInfo.SiteTitle</PageTitle>
+
+<h1>أحاديث صحيحة</h1>
+<p class="small muted">
+    كل حديث هنا مخرّج من كتب السنة، ومعه رقمه في كتابه، وتصنيفه من العالم الذي صنّفه كما هو في المصدر،
+    وشرح من شروح العلماء حيث توفّر شرح مطابق لنص الحديث.
+</p>
+
+@if (_loading)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    <div class="row wrap" style="gap:.35rem;margin:.8rem 0 1rem">
+        <button class="pill-btn @(_topic == "" ? "on" : "")" @onclick='() => SelectTopic("")'>الكل</button>
+        @foreach (var t in _doc!.Topics)
+        {
+            <button class="pill-btn @(_topic == t ? "on" : "")" @onclick="() => SelectTopic(t)">@t</button>
+        }
+    </div>
+
+    @foreach (var h in Filtered())
+    {
+        <div class="card">
+            <div class="row wrap" style="gap:.35rem;margin-bottom:.5rem">
+                <span class="chip green">@h.BookAr — @h.Number</span>
+                <span class="chip">@h.Topic</span>
+                @foreach (var g in h.Grades)
+                {
+                    <span class="chip gold">@g.GradeValue · @g.Scholar</span>
+                }
+            </div>
+            <div class="hadith-text">@h.Text</div>
+
+            @if (h.Sharh is not null)
+            {
+                <details style="margin-top:.55rem">
+                    <summary style="cursor:pointer;font-weight:700;font-size:.88rem;color:var(--green-2)">
+                        شرح الحديث — @h.Sharh.Source
+                    </summary>
+                    <div class="sharh">@h.Sharh.Text</div>
+                </details>
+            }
+            else
+            {
+                <p class="tiny muted" style="margin:.5rem 0 0">
+                    لا يوجد شرح موثّق مطابق لهذا الحديث في المصدر المعتمد، فاقتصر العرض على النص والتصنيف.
+                </p>
+            }
+
+            <div class="ayah-bar">
+                <a class="pill-btn" href="@h.Url" target="_blank" rel="noopener">المصدر: sunnah.com</a>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private HadithDoc? _doc;
+    private bool _loading = true;
+    private string _topic = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _doc = await Content.GetHadithAsync();
+        _loading = false;
+    }
+
+    private void SelectTopic(string topic) => _topic = topic;
+
+    private IEnumerable<HadithItem> Filtered() =>
+        string.IsNullOrEmpty(_topic) ? _doc!.Items : _doc!.Items.Where(h => h.Topic == _topic);
+}

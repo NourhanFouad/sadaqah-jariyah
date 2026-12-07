@@ -1,0 +1,255 @@
+@page "/quran/{Number:int}"
+@inject ContentService Content
+@inject Prefs Prefs
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>@(_surah?.Name ?? "سورة") — @SiteInfo.SiteTitle</PageTitle>
+
+@if (_loading)
+{
+    <div class="spinner"></div>
+}
+else if (_surah is null)
+{
+    <div class="card"><h2>السورة غير موجودة</h2><a href="quran">عودة إلى قائمة السور</a></div>
+}
+else
+{
+    <div class="row wrap" style="justify-content:space-between;align-items:flex-start">
+        <div>
+            <h1 style="margin-bottom:.15rem">@_surah.Name</h1>
+            <div class="small muted">@_surah.Type · @_surah.Count آية · السورة @_surah.Number</div>
+        </div>
+        <div class="row" style="gap:.35rem">
+            @if (Number > 1)
+            {
+                <a class="pill-btn" href="@($"quran/{Number - 1}")">السابقة</a>
+            }
+            @if (Number < 114)
+            {
+                <a class="pill-btn" href="@($"quran/{Number + 1}")">التالية</a>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_basmala))
+    {
+        <p style="text-align:center;font-family:'AmiriQuran',serif;font-size:1.4rem;margin:1rem 0 .6rem">@_basmala</p>
+    }
+
+    <div class="row wrap" style="margin:.4rem 0 .9rem;gap:.4rem">
+        <button class="pill-btn @(_tafsirOpen ? "on" : "")" @onclick="ToggleTafsirAll">
+            @(_tafsirOpen ? "إخفاء التفسير" : "إظهار التفسير")
+        </button>
+        <button class="pill-btn" @onclick="ToggleBookmark">
+            @(_bookmarked ? "★ في المفضلة" : "☆ أضف للمفضلة")
+        </button>
+        <span class="chip">التفسير: التفسير الميسر</span>
+    </div>
+
+    @foreach (var a in _surah.Ayahs)
+    {
+        <div class="ayah @(_playingIndex == a.I - 1 ? "playing" : "")" id="@($"a{a.I}")">
+            <div class="ayah-text">@a.T</div>
+            <div class="ayah-bar">
+                <span class="ayah-num">@a.I</span>
+                <button class="pill-btn" @onclick="() => PlayFrom(a.I - 1)">▶ تلاوة</button>
+                @if (!string.IsNullOrWhiteSpace(a.F))
+                {
+                    <button class="pill-btn" @onclick="() => ToggleTafsir(a.I)">
+                        @(_openTafsir.Contains(a.I) ? "إخفاء التفسير" : "التفسير")
+                    </button>
+                }
+                <button class="pill-btn" @onclick="() => CopyAyah(a)">نسخ</button>
+            </div>
+            @if (_openTafsir.Contains(a.I))
+            {
+                <div class="tafsir">
+                    <div class="tafsir-head">التفسير الميسر — مجمع الملك فهد</div>
+                    @if (string.IsNullOrWhiteSpace(a.F))
+                    {
+                        <span class="muted small">لا يوجد تفسير لهذه الآية في المصدر.</span>
+                    }
+                    else
+                    {
+                        @a.F
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+@if (!_loading && _surah is not null)
+{
+    <div class="player">
+        <div class="player-inner">
+            <button class="pill-btn @(_playing ? "on" : "")" @onclick="TogglePlay">
+                @(_playing ? "⏸ إيقاف" : "▶ تشغيل السورة")
+            </button>
+            <select @bind="_reciter" @bind:after="OnReciterChanged">
+                @foreach (var r in Reciters)
+                {
+                    <option value="@r.Id">@r.Name</option>
+                }
+            </select>
+            <span class="player-title">
+                @( _playingIndex >= 0 && _playingIndex < _surah.Count ? $"الآية {_playingIndex + 1}" : "اختر قارئًا ثم شغّل" )
+            </span>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Number { get; set; }
+
+    private static readonly (string Id, string Name)[] Reciters =
+    {
+        ("Alafasy_128kbps", "مشاري العفاسي"),
+        ("Abdul_Basit_Murattal_192kbps", "عبد الباسط عبد الصمد"),
+        ("Husary_128kbps", "محمود خليل الحصري"),
+        ("Minshawy_Murattal_128kbps", "محمد صديق المنشاوي"),
+    };
+
+    private Surah? _surah;
+    private bool _loading = true;
+    private string _basmala = "";
+    private string _reciter = "Alafasy_128kbps";
+    private bool _tafsirOpen;
+    private bool _bookmarked;
+    private bool _playing;
+    private int _playingIndex = -1;
+    private readonly HashSet<int> _openTafsir = new();
+    private DotNetObjectReference<SurahPage>? _self;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _self ??= DotNetObjectReference.Create(this);
+        await Prefs.LoadAsync();
+        _reciter = Prefs.Reciter;
+        _tafsirOpen = Prefs.TafsirOpen;
+
+        _surah = await Content.GetSurahAsync(Number);
+        _openTafsir.Clear();
+        if (_tafsirOpen)
+        {
+            foreach (var a in _surah.Ayahs) _openTafsir.Add(a.I);
+        }
+
+        // the basmala is shown from the Quran data itself, never typed here
+        if (Number != 1 && Number != 9)
+        {
+            var fatiha = await Content.GetSurahAsync(1);
+            _basmala = fatiha.Ayahs.FirstOrDefault()?.T ?? "";
+        }
+        else
+        {
+            _basmala = "";
+        }
+
+        var marks = await JS.InvokeAsync<string[]>("aj.get", "bookmarks", Array.Empty<string>());
+        _bookmarked = marks.Contains(Number.ToString());
+
+        await Prefs.SetLastReadAsync(Number, 1);
+        _loading = false;
+    }
+
+    private IEnumerable<string> Urls()
+    {
+        if (_surah is null) yield break;
+        foreach (var a in _surah.Ayahs)
+        {
+            yield return $"https://everyayah.com/data/{_reciter}/{Number:000}{a.I:000}.mp3";
+        }
+    }
+
+    private async Task PlayFrom(int index)
+    {
+        _self ??= DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("aj.play", Urls().ToArray(), index, _self);
+        _playing = true;
+        _playingIndex = index;
+    }
+
+    private async Task TogglePlay()
+    {
+        if (_playing)
+        {
+            await JS.InvokeVoidAsync("aj.pause");
+            _playing = false;
+        }
+        else
+        {
+            await PlayFrom(Math.Max(0, _playingIndex));
+        }
+    }
+
+    private async Task OnReciterChanged()
+    {
+        await Prefs.SetReciterAsync(_reciter);
+        if (_playing)
+        {
+            await PlayFrom(Math.Max(0, _playingIndex));
+        }
+    }
+
+    [JSInvokable]
+    public void OnAyahChanged(int index)
+    {
+        _playingIndex = index;
+        if (_surah is not null && index >= 0 && index < _surah.Count)
+        {
+            _ = Prefs.SetLastReadAsync(Number, index + 1);
+            _ = JS.InvokeVoidAsync("aj.scrollToId", $"a{index + 1}");
+        }
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnPlaybackEnded(int _)
+    {
+        _playing = false;
+        _playingIndex = -1;
+        StateHasChanged();
+    }
+
+    private void ToggleTafsir(int ayah)
+    {
+        if (!_openTafsir.Remove(ayah)) _openTafsir.Add(ayah);
+    }
+
+    private async Task ToggleTafsirAll()
+    {
+        _tafsirOpen = !_tafsirOpen;
+        _openTafsir.Clear();
+        if (_tafsirOpen && _surah is not null)
+        {
+            foreach (var a in _surah.Ayahs) _openTafsir.Add(a.I);
+        }
+        await Prefs.SetTafsirOpenAsync(_tafsirOpen);
+    }
+
+    private async Task ToggleBookmark()
+    {
+        var marks = (await JS.InvokeAsync<string[]>("aj.get", "bookmarks", Array.Empty<string>())).ToList();
+        var key = Number.ToString();
+        if (marks.Contains(key)) marks.Remove(key); else marks.Add(key);
+        await JS.InvokeVoidAsync("aj.set", "bookmarks", marks.ToArray());
+        _bookmarked = marks.Contains(key);
+    }
+
+    private async Task CopyAyah(Ayah a)
+    {
+        var text = $"{a.T} [{_surah?.Name} — {a.I}]";
+        await JS.InvokeVoidAsync("aj.copy", text);
+    }
+
+    public void Dispose()
+    {
+        try { JS.InvokeVoidAsync("aj.stop"); } catch { }
+        _self?.Dispose();
+    }
+}

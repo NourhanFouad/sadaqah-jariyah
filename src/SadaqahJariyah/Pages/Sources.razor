@@ -1,0 +1,118 @@
+@page "/sources"
+@inject ContentService Content
+@inject HttpClient Http
+
+<PageTitle>المصادر — @SiteInfo.SiteTitle</PageTitle>
+
+<h1>المصادر والإسنادات</h1>
+<p class="small muted">
+    كل نص في هذا الموقع مأخوذ من مصدر منشور ومُسنَد، ولم يُكتب أو يُعاد صياغته من الذاكرة.
+    وفيما يلي الجهة التي جاء منها كل قسم ورابطها.
+</p>
+
+@if (_loading)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    <div class="card">
+        <h2 style="font-size:1rem">النص القرآني</h2>
+        <p class="small">
+            الرسم العثماني من <b>مشروع تنزيل</b> (Tanzil.net)، منسوخ حرفيًا من ملف التنزيل دون تعديل،
+            ويُنسب النص إلى المشروع وفق رخصة المشاع الإبداعي (CC BY 3.0).
+        </p>
+        <p class="tiny muted">بصمة الملف (SHA-256): @_quranSha</p>
+        <a class="pill-btn" href="https://tanzil.net/download/" target="_blank" rel="noopener">tanzil.net</a>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:1rem">التفسير</h2>
+        <p class="small">
+            <b>التفسير الميسر</b> الصادر عن مجمع الملك فهد لطباعة المصحف الشريف، منسوخ حرفيًا لكل آية،
+            ويُعرض تحت الآية عند الطلب.
+        </p>
+        <a class="pill-btn" href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">qurancomplex.gov.sa</a>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:1rem">الأحاديث</h2>
+        <p class="small">
+            نصوص الأحاديث وتصنيفاتها من قاعدة <b>fawazahmed0/hadith-api</b> المنقولة عن sunnah.com،
+            ولكل حديث رابط صفحته على sunnah.com. ولم يُدرج إلا حديث يحمل تصنيفًا صريحًا من عالم مسمّى.
+        </p>
+        <p class="small">
+            الشروح من <b>msh3ban74/mishkat-data</b> (نصوص المكتبة الشاملة): تحفة الأحوذي للترمذي،
+            عون المعبود لأبي داود، وحاشية السندي للنسائي وابن ماجه. ولا يُعرض شرح إلا إذا طابق نص الحديث.
+        </p>
+        <div class="row wrap">
+            <a class="pill-btn" href="https://sunnah.com" target="_blank" rel="noopener">sunnah.com</a>
+            <a class="pill-btn" href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a>
+            <a class="pill-btn" href="https://github.com/msh3ban74/mishkat-data" target="_blank" rel="noopener">mishkat-data</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:1rem">السيرة النبوية</h2>
+        <p class="small">
+            فصول من كتاب <b>السيرة الحلبية — إنسان العيون في سيرة الأمين المأمون</b> لعلي بن برهان الدين الحلبي،
+            منسوخة حرفيًا من نصها على ويكي مصدر العربية، مع رابط كل فصل.
+        </p>
+        <a class="pill-btn" href="https://ar.wikisource.org/wiki/%D8%A7%D9%84%D8%B3%D9%8A%D8%B1%D8%A9_%D8%A7%D9%84%D8%AD%D9%84%D8%A8%D9%8A%D8%A9" target="_blank" rel="noopener">ويكي مصدر</a>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:1rem">الأذكار والأدعية</h2>
+        <p class="small">
+            الأذكار من <b>حصن المسلم من أذكار الكتاب والسنة</b> للشيخ سعيد بن علي بن وهف القحطاني،
+            مع تخريج الكتاب كما ورد في أصله. والأدعية القرآنية بنص المصحف نفسه.
+        </p>
+        <a class="pill-btn" href="https://github.com/rn0x/hisn_almuslim_json" target="_blank" rel="noopener">مصدر ملف الأذكار</a>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:1rem">التلاوات</h2>
+        <p class="small">
+            ملفات التلاوة لكل آية من <b>everyayah.com</b>، بأصوات: مشاري العفاسي، وعبد الباسط عبد الصمد،
+            ومحمود خليل الحصري، ومحمد صديق المنشاوي.
+        </p>
+        <a class="pill-btn" href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:1rem">ما لم يُدرج</h2>
+        <p class="small">
+            لم تُدرج أحاديث الصحيحين في هذه المجموعة لأن المصدر المعتمد لا يذكر لكل حديث منهما تصنيفًا
+            منفردًا من عالم مسمّى، فاقتصرت المجموعة على ما يحمل تصنيفًا صريحًا. ولم يُكتب أي شرح أو تفسير
+            من عند الموقع.
+        </p>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private string _quranSha = "—";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var doc = await Http.GetFromJsonAsync<SourceDoc>("data/source-quran.json");
+            _quranSha = doc?.Quran?.License is null ? "—" : "";
+            var raw = await Http.GetStringAsync("data/source-quran.json");
+            var marker = "\"sha256\": \"";
+            var i = raw.IndexOf(marker, StringComparison.Ordinal);
+            if (i > 0)
+            {
+                var start = i + marker.Length;
+                var end = raw.IndexOf('"', start);
+                _quranSha = raw[start..end];
+            }
+        }
+        catch
+        {
+            _quranSha = "—";
+        }
+        _loading = false;
+    }
+}

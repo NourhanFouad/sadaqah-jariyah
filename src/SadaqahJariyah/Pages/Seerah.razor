@@ -1,0 +1,55 @@
+@page "/seerah"
+@inject ContentService Content
+
+<PageTitle>السيرة النبوية — @SiteInfo.SiteTitle</PageTitle>
+
+<h1>السيرة النبوية</h1>
+
+@if (_loading)
+{
+    <div class="spinner"></div>
+}
+else if (_doc is null)
+{
+    <p class="muted">لا تتوفر بيانات السيرة.</p>
+}
+else
+{
+    <p class="small muted">
+        فصول مرتبة على تسلسل الأحداث، من كتاب <b>@_doc.Book</b> للمؤلف @_doc.Author،
+        منسوخة حرفيًا من <a href="@_doc.Source.Url" target="_blank" rel="noopener">@_doc.Source.Provider</a>.
+        كل فصل مقتطف عند حد الجملة، ورابط الفصل الكامل بجانبه.
+    </p>
+
+    @foreach (var era in _doc.Eras)
+    {
+        <div class="era-head">
+            <h2>@era.Name</h2>
+            <span class="line"></span>
+        </div>
+        @foreach (var s in era.Sections)
+        {
+            <details class="seerah-sec card">
+                <summary>
+                    <span style="flex:1">@s.Title</span>
+                    <span class="tiny muted">@s.Chars حرفًا في الأصل</span>
+                </summary>
+                <div class="seerah-body">@s.Text</div>
+                <div class="ayah-bar">
+                    <a class="pill-btn" href="@s.Url" target="_blank" rel="noopener">الفصل كاملًا في ويكي مصدر</a>
+                </div>
+            </details>
+        }
+    }
+}
+
+@code {
+    private SeerahDoc? _doc;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _doc = await Content.GetSeerahAsync();
+        _loading = false;
+    }
+}

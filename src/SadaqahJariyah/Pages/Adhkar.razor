@@ -1,0 +1,85 @@
+@page "/adhkar"
+@inject ContentService Content
+@inject IJSRuntime JS
+
+<PageTitle>الأذكار والأدعية — @SiteInfo.SiteTitle</PageTitle>
+
+<h1>الأذكار والأدعية</h1>
+<p class="small muted">
+    من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني، مع تخريج الكتاب لكل ذكر،
+    وأدعية من القرآن الكريم بنص المصحف.
+</p>
+
+@if (_loading)
+{
+    <div class="spinner"></div>
+}
+else if (_doc is not null)
+{
+    <div class="row wrap" style="gap:.35rem;margin:.8rem 0 1rem">
+        @foreach (var s in _doc.Sections)
+        {
+            <button class="pill-btn @(_active == s.Name ? "on" : "")" @onclick="() => _active = s.Name">@s.Name</button>
+        }
+        <button class="pill-btn @(_active == "__quran" ? "on" : "")" @onclick='() => _active = "__quran"'>أدعية قرآنية</button>
+    </div>
+
+    @if (_active == "__quran")
+    {
+        @foreach (var d in _doc.QuranDuas)
+        {
+            <div class="card">
+                <div class="row wrap" style="gap:.35rem;margin-bottom:.4rem">
+                    <span class="chip green">@d.Surah — @d.S:@d.A</span>
+                    <a class="chip" href="@($"quran/{d.S}#a{d.A}")">افتح في المصحف</a>
+                </div>
+                <div class="dhikr-text">@d.Text</div>
+            </div>
+        }
+    }
+    else
+    {
+        var section = _doc.Sections.FirstOrDefault(s => s.Name == _active) ?? _doc.Sections.First();
+        @foreach (var item in section.Items)
+        {
+            <div class="card">
+                <h3 style="font-size:.95rem;color:var(--green)">@item.Cat</h3>
+                @foreach (var t in item.Texts)
+                {
+                    <div class="dhikr-text">@t</div>
+                }
+                @if (item.Ref.Count > 0)
+                {
+                    <p class="tiny muted" style="margin:.45rem 0 0">التخريج: @string.Join(" — ", item.Ref)</p>
+                }
+                <div class="counter">
+                    <button class="counter-btn @(_counts.GetValueOrDefault(item.Cat, 0) >= 3 ? "done" : "")"
+                            @onclick="() => Count(item.Cat)">
+                        عدّ التكرار
+                    </button>
+                    <span class="small muted">@_counts.GetValueOrDefault(item.Cat, 0) / 3</span>
+                </div>
+            </div>
+        }
+    }
+}
+
+@code {
+    private AdhkarDoc? _doc;
+    private bool _loading = true;
+    private string _active = "";
+    private readonly Dictionary<string, int> _counts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _doc = await Content.GetAdhkarAsync();
+        _active = _doc.Sections.FirstOrDefault()?.Name ?? "";
+        _loading = false;
+    }
+
+    private void Count(string key)
+    {
+        _counts[key] = _counts.GetValueOrDefault(key, 0) + 1;
+        if (_counts[key] > 3) _counts[key] = 0;
+    }
+}

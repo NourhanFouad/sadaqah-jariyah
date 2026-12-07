@@ -1,0 +1,26 @@
+{
+  "quran": {
+    "title": "النص القرآني بالرسم العثماني",
+    "provider": "Tanzil.net",
+    "url": "https://tanzil.net/download/",
+    "license": "Tanzil Quran text, Creative Commons Attribution 3.0 — يُنسب النص إلى مشروع تنزيل",
+    "file": "quran-uthmani (txt)",
+    "sha256": "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8",
+    "note": "النص منسوخ حرفيًا من ملف تنزيل مشروع تنزيل دون أي تعديل."
+  },
+  "tafsir": {
+    "title": "التفسير الميسر",
+    "provider": "مجمع الملك فهد لطباعة المصحف الشريف",
+    "url": "https://qurancomplex.gov.sa/",
+    "api": "https://api.alquran.cloud/v1/quran/ar.muyassar",
+    "edition": "تفسير المیسر"
+  },
+  "meta": {
+    "source": "https://tanzil.net/res/text/metadata/quran-data.xml"
+  },
+  "stats": {
+    "surahs": 114,
+    "ayahs": 6236,
+    "ayahs_without_tafsir": 0
+  }
+}

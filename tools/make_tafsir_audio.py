@@ -7,6 +7,7 @@ only speaks it. Quran recitation is never synthesised anywhere.
     python3 tools/make_tafsir_audio.py --from 78 --to 78 --engine voicetut --voice spk_01_male
 """
 import argparse
+import time
 import json
 import os
 import re
@@ -30,7 +31,7 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def split_parts(text: str, limit: int = 110):
+def split_parts(text: str, limit: int = 55):
     """Split into speakable pieces so one synthesis call stays short."""
     if len(text) <= limit:
         return [text]
@@ -63,6 +64,8 @@ def main():
     ap.add_argument("--bitrate", default="24k")
     ap.add_argument("--model", default="/tmp/piper/ar_JO-kareem-medium.onnx")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--budget", type=float, default=0,
+                    help="stop cleanly after this many seconds of work")
     args = ap.parse_args()
 
     if args.engine == "piper":
@@ -72,6 +75,7 @@ def main():
         from voicetut_tts import VoiceTutTTS
         voice = VoiceTutTTS.from_pretrained(device="cpu", dtype="float32")
 
+    started = time.time()
     total_bytes = total_secs = total_chars = 0
     for n in range(args.start, args.end + 1):
         surah = json.load(open(os.path.join(DATA, f"{n:03d}.json"), encoding="utf-8"))
@@ -95,6 +99,9 @@ def main():
                 part_files.append(pf)
                 if os.path.exists(pf):
                     continue
+                if args.budget and time.time() - started > args.budget:
+                    print(f"budget reached after {round(time.time() - started)}s", flush=True)
+                    return
                 if args.engine == "piper":
                     with wave.open(pf, "wb") as wf:
                         voice.synthesize_wav(part, wf)

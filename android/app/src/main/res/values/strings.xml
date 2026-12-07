@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">صدقة جارية</string>
+    <string name="offline">لا يوجد اتصال بالإنترنت. افتح التطبيق مرة واحدة وأنت متصل ليُحفظ المحتوى للقراءة دون اتصال.</string>
+</resources>

@@ -9,8 +9,14 @@
     <meta name="theme-color" content="#0d3b2e" />
     <base href="/sadaqah-jariyah/" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="icon-192.png" />
-    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="صدقة جارية" />
+    <meta name="application-name" content="صدقة جارية" />
     <link href="css/app.css" rel="stylesheet" />
 </head>
 
@@ -27,6 +33,20 @@
         <span class="dismiss">🗙</span>
     </div>
 
+    <script>
+        // Capture the install prompt before anything else runs, so the in-app
+        // "install" button can trigger it later.
+        window.__ajInstall = null;
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__ajInstall = e;
+            window.dispatchEvent(new Event('aj-installable'));
+        });
+        window.addEventListener('appinstalled', function () {
+            window.__ajInstall = null;
+            window.dispatchEvent(new Event('aj-installed'));
+        });
+    </script>
     <script>
         // GitHub Pages answers deep links with 404.html, which bounces back here with ?p=/path
         (function () {

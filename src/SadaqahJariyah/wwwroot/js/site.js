@@ -107,3 +107,23 @@ window.aj = (function () {
 
     return { get, set, remove, play, stop, pause, isPlaying, setVolume, copy, scrollToId, scrollTop };
 })();
+
+// ---------- install (PWA) ----------
+window.ajInstall = {
+    canPrompt: function () { return !!window.__ajInstall; },
+    prompt: async function () {
+        if (!window.__ajInstall) return "unavailable";
+        window.__ajInstall.prompt();
+        const choice = await window.__ajInstall.userChoice;
+        window.__ajInstall = null;
+        return choice && choice.outcome ? choice.outcome : "dismissed";
+    },
+    isStandalone: function () {
+        return window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true;
+    },
+    isIos: function () {
+        var ua = window.navigator.userAgent || "";
+        return /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    }
+};

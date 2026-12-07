@@ -1,5 +1,5 @@
 // Service worker: full offline reading after the first visit.
-const CACHE = 'aj-v6';
+const CACHE = 'aj-v7';
 const PRECACHE = [
     "",
     "index.html",
@@ -195,8 +195,10 @@ self.addEventListener('fetch', (e) => {
         return;
     }
     // Hashed framework files and data never change for a given URL.
+    // Tafsir audio is fetched the first time a surah is opened and kept after
+    // that, so a surah she has listened to stays available offline.
     if (url.pathname.includes('/_framework/') || url.pathname.includes('/data/') ||
-        /\.(woff2|png)$/.test(url.pathname)) {
+        url.pathname.includes('/audio/') || /\.(woff2|png|ogg)$/.test(url.pathname)) {
         e.respondWith(cacheFirst(req));
         return;
     }

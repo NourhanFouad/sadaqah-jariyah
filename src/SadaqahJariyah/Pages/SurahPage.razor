@@ -223,8 +223,15 @@ else
         _playFrom = 0;
         _playTo = Math.Max(0, _surah.Count - 1);
 
-        var saved = await JS.InvokeAsync<int>("aj.get", $"hifz{Number}", 0);
-        _resumeAt = saved > 0 && saved <= _surah.Count ? saved : 0;
+        // Resume where she stopped inside the range she last used in this surah.
+        var lastRange = await JS.InvokeAsync<int[]>("aj.get", $"hifzLast{Number}", Array.Empty<int>());
+        if (lastRange is { Length: 2 } && lastRange[0] >= 1 && lastRange[1] >= lastRange[0] && lastRange[1] <= _surah.Count)
+        {
+            _rangeFrom = lastRange[0];
+            _rangeTo = lastRange[1];
+            var saved = await JS.InvokeAsync<int>("aj.get", $"hifzPos{Number}_{lastRange[0]}-{lastRange[1]}", 0);
+            _resumeAt = saved >= lastRange[0] && saved <= lastRange[1] ? saved : 0;
+        }
 
         var marks = await JS.InvokeAsync<string[]>("aj.get", "bookmarks", Array.Empty<string>());
         _bookmarked = marks.Contains(Number.ToString());
@@ -410,7 +417,8 @@ else
         if (_surah is not null && index >= 0 && index < _surah.Count)
         {
             _ = Prefs.SetLastReadAsync(Number, index + 1);
-            _ = JS.InvokeVoidAsync("aj.set", $"hifz{Number}", index + 1);
+            _ = JS.InvokeVoidAsync("aj.set", $"hifzPos{Number}_{_playFrom + 1}-{_playTo + 1}", index + 1);
+            _ = JS.InvokeVoidAsync("aj.set", $"hifzLast{Number}", new[] { _playFrom + 1, _playTo + 1 });
             _ = JS.InvokeVoidAsync("aj.scrollToId", $"a{index + 1}");
         }
         StateHasChanged();

@@ -12,7 +12,6 @@
     <link rel="icon" type="image/png" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link href="css/app.css" rel="stylesheet" />
-    <link href="SadaqahJariyah.styles.css" rel="stylesheet" />
 </head>
 
 <body>
@@ -28,6 +27,17 @@
         <span class="dismiss">🗙</span>
     </div>
 
+    <script>
+        // GitHub Pages answers deep links with 404.html, which bounces back here with ?p=/path
+        (function () {
+            var m = /[?&]p=([^&]+)/.exec(location.search);
+            if (m) {
+                var target = decodeURIComponent(m[1]);
+                var base = document.querySelector('base').getAttribute('href');
+                history.replaceState(null, '', base.replace(/\/$/, '') + target);
+            }
+        })();
+    </script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="js/site.js"></script>
 </body>

@@ -85,6 +85,7 @@ def main():
         voice = VoiceTutTTS.from_pretrained(device="cpu", dtype="float32")
 
     started = time.time()
+    rate = 0.55  # seconds of compute per character, refined as parts finish
     total_bytes = total_secs = total_chars = 0
     for n in range(args.start, args.end + 1):
         surah = json.load(open(os.path.join(DATA, f"{n:03d}.json"), encoding="utf-8"))
@@ -110,14 +111,19 @@ def main():
                     if ok_wav(pf):
                         continue
                     os.unlink(pf)
-                if args.budget and time.time() - started > args.budget:
-                    print(f"budget reached after {round(time.time() - started)}s", flush=True)
+                if args.budget and (time.time() - started) + len(part) * rate * 1.15 > args.budget:
+                    print(f"budget reached after {round(time.time() - started)}s "
+                          f"({rate:.2f} s/char, next part {len(part)} chars)", flush=True)
                     return
                 if args.engine == "piper":
                     with wave.open(pf, "wb") as wf:
                         voice.synthesize_wav(part, wf)
                 else:
+                    t0 = time.time()
                     voice.synthesize(part, speaker=args.voice, num_step=args.steps, output=pf)
+                    dt = time.time() - t0
+                    if len(part) >= 10:
+                        rate = 0.7 * rate + 0.3 * (dt / len(part))
             if not all(os.path.exists(pf) for pf in part_files):
                 continue  # cut off mid-ayah: the cached parts resume next run
             lst = os.path.join(partdir, f"{ayah['i']:03d}.txt")

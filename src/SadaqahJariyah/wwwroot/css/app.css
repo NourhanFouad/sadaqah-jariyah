@@ -691,10 +691,10 @@ details.seerah-sec[open] summary {
 
 /* ---------- install bar ---------- */
 .install-bar {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
     align-items: center;
     gap: .5rem;
-    flex-wrap: wrap;
     background: #eef6f1;
     border: 1px solid #cfe3d7;
     border-radius: 14px;
@@ -703,8 +703,8 @@ details.seerah-sec[open] summary {
 }
 
 .install-text {
-    flex: 1;
-    min-width: 12rem;
+    grid-column: 1;
+    min-width: 0;
     font-size: .82rem;
     line-height: 1.6;
 }
@@ -718,6 +718,17 @@ details.seerah-sec[open] summary {
     .install-text span {
         color: var(--ink-soft);
     }
+
+@media (max-width: 520px) {
+    .install-bar {
+        grid-template-columns: 1fr 1fr;
+        align-items: stretch;
+    }
+
+    .install-text {
+        grid-column: 1 / -1;
+    }
+}
 
 @media (prefers-color-scheme: dark) {
     .install-bar {

@@ -65,6 +65,16 @@
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () { });
             });
+            // A new deploy activates its service worker straight away (skipWaiting
+            // + clientsClaim in sw.js). When control changes under a page that was
+            // already open, reload once so the visitor sees the new build instead
+            // of the one their old worker served them.
+            var ajReloading = false;
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (ajReloading) return;
+                ajReloading = true;
+                location.reload();
+            });
         }
     </script>
 </body>

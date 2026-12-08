@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Build the قصص الأنبياء data files from Ibn Kathir's Qisas al-Anbiya.
+"""Build the قصص الأنبياء data files from Ibn Kathir.
 
-Source: Arabic Wikisource, two volumes, CC BY-SA.
-  vol 1: https://ar.wikisource.org/wiki/قصص_الأنبياء_لابن_كثير/الجزء_الأول
-  vol 2: https://ar.wikisource.org/wiki/قصص_الأنبياء_لابن_كثير/الجزء_الثاني
+Two published books are used, both from Arabic Wikisource under CC BY-SA:
+
+  * البداية والنهاية  — the full history; its prophet chapters are the long ones.
+  * قصص الأنبياء      — the stand-alone compilation, used where البداية والنهاية has
+                        no chapter of its own (Yusuf, Lut, Yaqub) and for the
+                        chapters the compilation carries in fuller form.
+
+For each prophet the longer, chapter-level text is used; the source book, volume
+and page link travel with every section so the page can show them.
 
 Rules:
   * The narrative is the source's own words. The cleaner strips wiki markup
@@ -12,6 +18,9 @@ Rules:
     source's own braces, and flagged so the page can style them apart.
   * A quotation is linked to a surah page only when its normalised text occurs
     in exactly one ayah of the site's own Quran data. Otherwise it stays plain.
+  * Harun has no chapter of his own in either book. His page is assembled from
+    the passages where Ibn Kathir mentions him inside Musa's story, verbatim
+    and in order, and says so on the page.
 
 Output: src/SadaqahJariyah/wwwroot/data/prophets/*.json plus index.json
 """
@@ -19,7 +28,6 @@ Output: src/SadaqahJariyah/wwwroot/data/prophets/*.json plus index.json
 import json
 import os
 import re
-import sys
 import time
 import urllib.parse
 import urllib.request
@@ -31,15 +39,76 @@ SEARCH = os.path.join(ROOT, "src/SadaqahJariyah/wwwroot/data/search-quran.json")
 CACHE = "/tmp/prophets_raw"
 UA = {"User-Agent": "SadaqahJariyahSite/1.0 (Quran study site; contact: nourhanfouad@users.noreply.github.com)"}
 
-VOLUMES = [
-    ("1", "الجزء الأول", "قصص الأنبياء لابن كثير/الجزء الأول",
-     "https://ar.wikisource.org/wiki/%D9%82%D8%B5%D8%B5_%D8%A7%D9%84%D8%A3%D9%86%D8%A8%D9%8A%D8%A7%D8%A1_%D9%84%D8%A7%D8%A8%D9%86_%D9%83%D8%AB%D9%8A%D8%B1/%D8%A7%D9%84%D8%AC%D8%B2%D8%A1_%D8%A7%D9%84%D8%A3%D9%88%D9%84"),
-    ("2", "الجزء الثاني", "قصص الأنبياء لابن كثير/الجزء الثاني",
-     "https://ar.wikisource.org/wiki/%D9%82%D8%B5%D8%B5_%D8%A7%D9%84%D8%A3%D9%86%D8%A8%D9%8A%D8%A7%D8%A1_%D9%84%D8%A7%D8%A8%D9%86_%D9%83%D8%AB%D9%8A%D8%B1/%D8%A7%D9%84%D8%AC%D8%B2%D8%A1_%D8%A7%D9%84%D8%AB%D8%A7%D9%86%D9%8A"),
+WIKI = "https://ar.wikisource.org/wiki/"
+
+# The stand-alone compilation, read whole (one API call per volume).
+QISAS = [
+    ("1", "قصص الأنبياء — الجزء الأول", "قصص الأنبياء لابن كثير/الجزء الأول"),
+    ("2", "قصص الأنبياء — الجزء الثاني", "قصص الأنبياء لابن كثير/الجزء الثاني"),
 ]
 
-# Quran order. `match` is the heading keyword(s) that route a source section to
-# this prophet; `order` is the position in the list of prophets.
+# البداية والنهاية, chapter by chapter. title -> prophet id, in reading order.
+BIDAYA = [
+    ("البداية والنهاية/الجزء الأول/باب خلق آدم عليه السلام", "adam"),
+    ("البداية والنهاية/الجزء الأول/احتجاج آدم وموسى عليهما السلام", "adam"),
+    ("البداية والنهاية/الجزء الأول/الأحاديث الواردة في خلق آدم", "adam"),
+    ("البداية والنهاية/الجزء الأول/وفاة آدم ووصيته إلى ابنه شيث", "adam"),
+    ("البداية والنهاية/الجزء الأول/إدريس عليه السلام", "idris"),
+    ("البداية والنهاية/الجزء الأول/قصة نوح عليه السلام", "nuh"),
+    ("البداية والنهاية/الجزء الأول/ذكر شيء من أخبار نوح عليه السلام", "nuh"),
+    ("البداية والنهاية/الجزء الأول/صومه عليه السلام", "nuh"),
+    ("البداية والنهاية/الجزء الأول/حجه عليه السلام", "nuh"),
+    ("البداية والنهاية/الجزء الأول/قصة هود عليه السلام", "hud"),
+    ("البداية والنهاية/الجزء الأول/قصة صالح نبي ثمود عليه السلام", "salih"),
+    ("البداية والنهاية/الجزء الأول/قصة إبراهيم خليل الرحمن", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/ذكر مناظرة إبراهيم الخليل مع من ادعى الربوبية", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/ذكر مهاجرة إبراهيم بابنه إسماعيل وأمه هاجر", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/ذكر مولد إسماعيل عليه السلام من هاجر", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/ذكر ثناء الله ورسوله الكريم على عبده وخليله إبراهيم", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/صفة إبراهيم عليه السلام", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/وفاة إبراهيم وما قيل في عمره", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/ذكر أولاد إبراهيم الخليل", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/قصة الذبيح", "ibrahim"),
+    ("البداية والنهاية/الجزء الأول/قصة مدين قوم شعيب عليه السلام", "shuayb"),
+    ("البداية والنهاية/الجزء الأول/إسماعيل عليه السلام", "ismail"),
+    ("البداية والنهاية/الجزء الثاني/ذكر بني إسماعيل وما كان من أمور الجاهلية إلى زمان البعثة", "ismail"),
+    ("البداية والنهاية/الجزء الأول/إسحاق بن إبراهيم عليهما الصلاة والتسليم", "ishaq"),
+    ("البداية والنهاية/الجزء الأول/باب ذرية إبراهيم", "yaqub"),
+    ("البداية والنهاية/الجزء الأول/قصة نبي الله أيوب", "ayyub"),
+    ("البداية والنهاية/الجزء الأول/قصة ذي الكفل الذي زعم قوم أنه ابن أيوب", "dhulkifl"),
+    ("البداية والنهاية/الجزء الأول/قصة يونس", "yunus"),
+    ("البداية والنهاية/الجزء الأول/فضل يونس", "yunus"),
+    ("البداية والنهاية/الجزء الأول/قصة موسى الكليم", "musa"),
+    ("البداية والنهاية/الجزء الأول/قصة عبادتهم العجل في غيبة موسى كليم الله عنهم", "musa"),
+    ("البداية والنهاية/الجزء الأول/قصة موسى والخضر عليهما السلام", "musa"),
+    ("البداية والنهاية/الجزء الأول/قصة قارون مع موسى عليه السلام", "musa"),
+    ("البداية والنهاية/الجزء الأول/باب ذكر فضائل موسى عليه السلام وشمائله وصفاته ووفائه", "musa"),
+    ("البداية والنهاية/الجزء الثاني/قصة داود وما كان في أيامه وذكر فضائله وشمائله ودلائل نبوته وإعلامه", "dawud"),
+    ("البداية والنهاية/الجزء الثاني/قصة سليمان بن داود عليهما السلام", "sulayman"),
+    ("البداية والنهاية/الجزء الأول/ذكر قصتي الخضر وإلياس عليهما السلام", "ilyas"),
+    ("البداية والنهاية/الجزء الأول/وأما إلياس عليه السلام", "ilyas"),
+    ("البداية والنهاية/الجزء الثاني/قصة اليسع عليه السلام", "alyasa"),
+    ("البداية والنهاية/الجزء الثاني/قصة زكريا ويحيى عليهما السلام", "zakariya"),
+    ("البداية والنهاية/الجزء الثاني/بيان سبب قتل يحيى عليه السلام", "yahya"),
+    ("البداية والنهاية/الجزء الثاني/قصة عيسى بن مريم عبد الله ورسوله وابن أمته عليه من الله أفضل الصلاة والسلام", "isa"),
+    ("البداية والنهاية/الجزء الثاني/ميلاد العبد الرسول عيسى بن مريم العذراء البتول", "isa"),
+    ("البداية والنهاية/الجزء الثاني/ذكر منشأ عيسى بن مريم عليهما السلام", "isa"),
+    ("البداية والنهاية/الجزء الثاني/ذكر رفع عيسى عليه السلام إلى السماء", "isa"),
+    ("البداية والنهاية/الجزء الثاني/ذكر صفة عيسى عليه السلام وشمائله وفضائله", "isa"),
+    ("البداية والنهاية/الجزء الثاني/فصل اختلاف أصحاب المسيح في رفع عيسى إلى السماء.", "isa"),
+]
+
+# Prophets the two books fold into another prophet's story. Their page carries the
+# passages where Ibn Kathir names them, verbatim, each labelled with the chapter it
+# came from, so the page never pretends to be a chapter the book does not have.
+MENTIONS = {
+    "yaqub": ("yusuf", ["يعقوب", "إسرائيل"]),
+}
+
+BOOK_BIDAYA = "البداية والنهاية لابن كثير"
+BOOK_QISAS = "قصص الأنبياء لابن كثير"
+
+# Quran order. `match` routes a section of the stand-alone compilation to a prophet.
 PROPHETS = [
     ("adam", "آدم", ["خلق آدم", "احتجاج آدم", "الأحاديث الواردة في خلق آدم", "ابني آدم", "وفاة آدم"]),
     ("idris", "إدريس", ["إدريس"]),
@@ -62,8 +131,8 @@ PROPHETS = [
                        "عبادتهم العجل", "حديث آخر بمعنى ما ذكره ابن حبان", "بقرة بني إسرائيل", "موسى والخضر",
                        "حديث الفتون", "بناء قبة الزمان", "قارون مع موسى", "فضائل موسى", "حجه عليه السلام إلى البيت",
                        "وفاته عليه السلام", "نبوة يوشع"]),
-    ("harun", "هارون", ["هارون"]),
-    ("dawud", "داود", ["داود", "بدء أمر داود"]),
+    ("harun", "هارون", []),
+    ("dawud", "داود", ["داود"]),
     ("sulayman", "سليمان", ["سليمان بن داود"]),
     ("ilyas", "إلياس", ["الخضر وإلياس"]),
     ("alyasa", "اليسع", ["اليسع"]),
@@ -73,37 +142,43 @@ PROPHETS = [
                      "خبر المائدة", "رفع عيسى", "صفة عيسى", "أصحاب المسيح", "بناء بيت لحم"]),
 ]
 
-# Source sections that are not one prophet's story, or that the book keeps as
-# general chapters. They are reported, never dropped silently.
 OTHER_KEYS = ["أمم أهلكوا", "أصحاب الرس", "قوم يس", "خراب بيت المقدس", "عمارة بيت المقدس",
               "أنبياء بني إسرائيل", "منزه عن الولد", "حزقيل", "شمويل", "دانيال", "العزير"]
 OTHER = "other"
 
 
-def fetch(volume_id, page):
-    os.makedirs(CACHE, exist_ok=True)
-    path = os.path.join(CACHE, "v%s_full.wiki" % volume_id)
-    if os.path.exists(path) and os.path.getsize(path) > 1000:
-        return open(path, encoding="utf-8").read()
-    query = urllib.parse.urlencode({"action": "parse", "page": page, "prop": "wikitext",
-                                    "format": "json", "formatversion": "2"})
+def api(params):
+    query = urllib.parse.urlencode(params)
     url = "https://ar.wikisource.org/w/api.php?" + query
     last = None
     for attempt in range(5):
         try:
             body = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90).read().decode("utf-8")
-            text = json.loads(body)["parse"]["wikitext"]
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(text)
-            return text
+            return json.loads(body)
         except Exception as exc:  # network hiccup or 429
             last = exc
-            time.sleep(5 * (attempt + 1))
-    raise SystemExit("could not fetch %s: %s" % (page, last))
+            time.sleep(4 * (attempt + 1))
+    raise SystemExit("wikisource api failed: %s" % last)
+
+
+def fetch_wikitext(page, cache_name):
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, cache_name)
+    if os.path.exists(path) and os.path.getsize(path) > 200:
+        return open(path, encoding="utf-8").read()
+    data = api({"action": "parse", "page": page, "prop": "wikitext", "format": "json", "formatversion": "2"})
+    text = data["parse"]["wikitext"]
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    time.sleep(0.4)
+    return text
+
+
+def page_url(page):
+    return WIKI + urllib.parse.quote(page.replace(" ", "_"))
 
 
 def split_sections(wikitext):
-    """Return [(heading, body)] in document order, split on level-2..4 headings."""
     lines = wikitext.split("\n")
     sections, heading, body = [], None, []
     head_re = re.compile(r"^(={2,4})\s*(.*?)\s*\1\s*$")
@@ -139,7 +214,6 @@ def clean_markup(text):
 
 
 def paragraphs(body):
-    """One non-empty cleaned line per paragraph, in source order."""
     out = []
     for raw in clean_markup(body).split("\n"):
         line = re.sub(r"^[\*#:;]+\s*", "", raw.strip())
@@ -181,8 +255,6 @@ QUOTE = re.compile(r"\{([^{}]{6,})\}")
 
 
 def mark_quotes(paras, ayahs, surah_names):
-    """Split each paragraph into plain and Quran-quoted segments, linking a quote
-    to a surah page only when it occurs in exactly one ayah."""
     out = []
     for p in paras:
         segments, pos = [], 0
@@ -207,14 +279,7 @@ def mark_quotes(paras, ayahs, surah_names):
     return out
 
 
-def route(heading, previous):
-    """Pick the prophet a source section belongs to.
-
-    The longest matching keyword wins, so "سليمان بن داود" does not fall to
-    داود and "ذي الكفل ... ابن أيوب" does not fall to أيوب. A heading that
-    matches nothing continues the previous prophet's story, which is how the
-    source runs (e.g. "ذكر صومه عليه السلام" inside نوح).
-    """
+def route_qisas(heading, previous):
     if heading.strip() == "فصل":
         return OTHER
     for key in OTHER_KEYS:
@@ -233,50 +298,128 @@ def route(heading, previous):
 def main():
     ayahs = load_ayah_index()
     surah_names = load_surah_names()
-    buckets = {pid: [] for pid, _, _ in PROPHETS}
-    buckets[OTHER] = []
-    for volume_id, volume_name, page, url in VOLUMES:
-        wikitext = fetch(volume_id, page)
+
+    bidaya = {}   # pid -> [section]
+    for page, pid in BIDAYA:
+        cache = "bidaya_%s.wiki" % re.sub(r"[^\w]+", "_", page.split("/")[-1])[:60]
+        wikitext = fetch_wikitext(page, cache)
+        paras = paragraphs(wikitext)
+        if not paras:
+            print("  ! empty:", page)
+            continue
+        bidaya.setdefault(pid, []).append({
+            "book": BOOK_BIDAYA,
+            "volume": page.split("/")[1],
+            "heading": page.split("/")[-1],
+            "url": page_url(page),
+            "paras": mark_quotes(paras, ayahs, surah_names),
+        })
+
+    qisas = {}    # pid -> [section]
+    unrouted = []
+    for volume_id, volume_name, page in QISAS:
+        wikitext = fetch_wikitext(page, "v%s_full.wiki" % volume_id)
         previous = None
         for heading, body in split_sections(wikitext):
             paras = paragraphs(body)
             if not paras:
                 continue
-            pid = route(heading, previous)
+            pid = route_qisas(heading, previous)
             previous = pid
-            print("  v%s %-10s %s" % (volume_id, pid, heading[:60]))
-            buckets[pid].append({
-                "volume": volume_id,
-                "volumeName": volume_name,
+            section = {
+                "book": BOOK_QISAS,
+                "volume": volume_name,
                 "heading": heading,
-                "url": url,
+                "url": page_url(page),
                 "paras": mark_quotes(paras, ayahs, surah_names),
-            })
+            }
+            if pid == OTHER:
+                unrouted.append({"book": BOOK_QISAS, "volume": volume_name, "heading": heading,
+                                 "paras": len(paras)})
+            else:
+                qisas.setdefault(pid, []).append(section)
+
+    def section_text(sec):
+        return " ".join(seg["t"] for para in sec["paras"] for seg in para)
+
+    def merge(pid):
+        """Both books, near-duplicate chapters collapsed to the longer copy.
+
+        The two books overlap (قصص الأنبياء is compiled from البداية والنهاية), so a
+        chapter that appears in both is kept once, in its longer form.
+        """
+        picked = []
+        for sec in bidaya.get(pid, []) + qisas.get(pid, []):
+            words = set(normalise(section_text(sec))[:1200].split())
+            dup = None
+            for i, kept in enumerate(picked):
+                kwords = set(normalise(section_text(kept))[:1200].split())
+                if not words or not kwords:
+                    continue
+                overlap = len(words & kwords) / len(words | kwords)
+                if overlap > 0.45:
+                    dup = i
+                    break
+            if dup is None:
+                picked.append(sec)
+            elif len(section_text(sec)) > len(section_text(picked[dup])):
+                picked[dup] = sec
+        return picked
 
     os.makedirs(OUT, exist_ok=True)
     index = []
-    for order, (pid, name, _) in enumerate(PROPHETS, start=1):
-        sections = buckets[pid]
+    for order, (pid, name, _keys) in enumerate(PROPHETS, start=1):
+        sections = merge(pid)
+        assembled = False
+        mentions = MENTIONS.get(pid)
+        if mentions:
+            source_pid, needles = mentions
+            extra = []
+            for sec in merge(source_pid):
+                keep = [p for p in sec["paras"]
+                        if any(n in seg["t"] for p in [p] for seg in p for n in needles)]
+                if keep:
+                    extra.append({"book": sec["book"], "volume": sec["volume"],
+                                  "heading": "ذكره في: " + sec["heading"],
+                                  "url": sec["url"], "paras": keep})
+            sections = sections + extra
+            assembled = True
+
+        if pid == "harun" and not sections:
+            # No chapter of his own in either book: collect the passages where Ibn
+            # Kathir mentions him inside Musa's story, verbatim and in order.
+            picked = []
+            for sec in merge("musa"):
+                keep = [p for p in sec["paras"] if any("هارون" in seg["t"] for seg in p)]
+                if keep:
+                    picked.append({"book": sec["book"], "volume": sec["volume"],
+                                   "heading": "ذكره في: " + sec["heading"],
+                                   "url": sec["url"], "paras": keep})
+            sections = picked
+            assembled = True
+
         chars = sum(len(seg["t"]) for sec in sections for para in sec["paras"] for seg in para)
         quotes = sum(1 for sec in sections for para in sec["paras"] for seg in para if seg.get("q"))
-        linked = sum(1 for sec in sections for para in sec["paras"] for seg in para if seg.get("q") and "s" in seg)
+        linked = sum(1 for sec in sections for para in sec["paras"] for seg in para
+                     if seg.get("q") and "s" in seg)
         doc = {"id": pid, "name": name, "order": order, "sections": sections,
-               "chars": chars, "quotes": quotes, "linkedQuotes": linked}
+               "chars": chars, "quotes": quotes, "linkedQuotes": linked, "assembled": assembled}
         with open(os.path.join(OUT, "%s.json" % pid), "w", encoding="utf-8") as fh:
             json.dump(doc, fh, ensure_ascii=False, separators=(",", ":"))
         index.append({"id": pid, "name": name, "order": order,
                       "sections": len(sections), "chars": chars, "quotes": quotes,
-                      "linkedQuotes": linked})
+                      "linkedQuotes": linked, "assembled": assembled})
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT, "unrouted.json"), "w", encoding="utf-8") as fh:
-        json.dump([{"volume": s["volume"], "heading": s["heading"],
-                    "paras": len(s["paras"])} for s in buckets[OTHER]], fh, ensure_ascii=False, indent=1)
+        json.dump(unrouted, fh, ensure_ascii=False, indent=1)
 
     for row in index:
-        print("%2d %-10s sections=%-2d chars=%-6d quotes=%-3d linked=%-3d" %
-              (row["order"], row["id"], row["sections"], row["chars"], row["quotes"], row["linkedQuotes"]))
-    print("unrouted sections:", len(buckets[OTHER]))
+        print("%2d %-10s sections=%-2d chars=%-7d quotes=%-3d linked=%-3d %s" %
+              (row["order"], row["id"], row["sections"], row["chars"], row["quotes"],
+               row["linkedQuotes"], "assembled" if row["assembled"] else ""))
+    print("total chars:", sum(r["chars"] for r in index))
+    print("unrouted sections:", len(unrouted))
 
 
 if __name__ == "__main__":

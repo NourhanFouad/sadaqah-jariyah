@@ -21,23 +21,24 @@ else
     <h1>@_doc.Name <span class="small muted" style="font-weight:400">عليه السلام</span></h1>
 
     <p class="small muted">
-        النص التالي من كتاب <b>قصص الأنبياء</b> لابن كثير، منسوخًا حرفيًا من
-        <a href="@_volumeUrl" target="_blank" rel="noopener">@_volumeName في ويكي مصدر</a>،
-        دون تلخيص أو إعادة صياغة. والآيات التي اقتبسها المؤلف تظهر في إطار مميّز.
+        قصته كاملة كما رواها الحافظ ابن كثير في @_bookList، منسوخة حرفيًا من نصها على ويكي مصدر،
+        دون تلخيص ولا إعادة صياغة، ورابط كل فصل في آخره. والآيات التي اقتبسها المؤلف تظهر في إطار مميّز،
+        وتُوصل إلى صفحة السورة عند مطابقتها لآية واحدة بعينها.
     </p>
+
+    @if (_doc.Assembled)
+    {
+        <div class="card small">
+            <b>تنبيه على ترتيب النص:</b>
+            لم يفرد ابن كثير لهذا النبي فصلًا مستقلًا في هذين الكتابين، فجُمعت هنا المواضع التي ذكره فيها
+            داخل قصة غيره، منقولة كما هي بلا تصرف، وعنوان كل موضع يبين الفصل الذي أُخذ منه.
+        </div>
+    }
 
     @if (_doc.Sections.Count == 0)
     {
         <div class="card">
-            <p class="small">
-                لا يوجد في هذا الكتاب فصل مستقل لهذا النبي؛ ذُكر خبره داخل فصل نبي آخر.
-                @if (_fallbackId is not null)
-                {
-                    <text>ويمكن قراءته في </text>
-                    <a href="@($"{Nav.BaseUri}prophets/{_fallbackId}")">قصة @_fallbackName</a>
-                    <text>.</text>
-                }
-            </p>
+            <p class="small">لا يوجد في هذين الكتابين نص عن هذا النبي.</p>
         </div>
     }
     else
@@ -69,7 +70,7 @@ else
                 </p>
             }
             <div class="ayah-bar">
-                <a class="pill-btn" href="@sec.Url" target="_blank" rel="noopener">@sec.VolumeName كاملًا في ويكي مصدر</a>
+                <a class="pill-btn" href="@sec.Url" target="_blank" rel="noopener">@sec.Book — @sec.Volume في ويكي مصدر</a>
             </div>
         }
     }
@@ -96,12 +97,9 @@ else
     private ProphetDoc? _doc;
     private List<ProphetIndexItem> _index = new();
     private bool _loading = true;
-    private string _volumeName = "الجزء الأول";
-    private string _volumeUrl = "https://ar.wikisource.org/wiki/%D9%82%D8%B5%D8%B5_%D8%A7%D9%84%D8%A3%D9%86%D8%A8%D9%8A%D8%A7%D8%A1_%D9%84%D8%A7%D8%A8%D9%86_%D9%83%D8%AB%D9%8A%D8%B1";
+    private string _bookList = "كتابه";
     private ProphetIndexItem? _prev;
     private ProphetIndexItem? _next;
-    private string? _fallbackId;
-    private string? _fallbackName;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -120,26 +118,23 @@ else
             _doc = null;
         }
 
-        if (_doc is not null && _doc.Sections.Count > 0)
-        {
-            _volumeName = _doc.Sections[0].VolumeName;
-            _volumeUrl = _doc.Sections[0].Url;
-        }
-
         if (_doc is not null)
         {
+            var books = _doc.Sections.Select(s => s.Book).Where(b => !string.IsNullOrWhiteSpace(b))
+                .Distinct().ToList();
+            _bookList = books.Count switch
+            {
+                0 => "كتابه",
+                1 => books[0],
+                2 => $"{books[0]} و{books[1]}",
+                _ => string.Join("، ", books.Take(books.Count - 1)) + " و" + books[^1]
+            };
+
             var here = _index.FirstOrDefault(p => p.Id == _doc.Id);
             if (here is not null)
             {
                 _prev = _index.LastOrDefault(p => p.Order < here.Order && p.Sections > 0);
                 _next = _index.FirstOrDefault(p => p.Order > here.Order && p.Sections > 0);
-            }
-
-            // The book folds Harun into Musa's chapters; say so and point there.
-            if (_doc.Sections.Count == 0 && _doc.Id == "harun")
-            {
-                _fallbackId = "musa";
-                _fallbackName = "موسى";
             }
         }
 

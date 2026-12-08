@@ -149,6 +149,7 @@ public class ProphetIndexItem
     public int Chars { get; set; }
     public int Quotes { get; set; }
     public int LinkedQuotes { get; set; }
+    public bool Assembled { get; set; }
 }
 
 public class ProphetSegment
@@ -162,6 +163,7 @@ public class ProphetSegment
 
 public class ProphetSection
 {
+    public string Book { get; set; } = "";
     public string Volume { get; set; } = "";
     public string VolumeName { get; set; } = "";
     public string Heading { get; set; } = "";
@@ -178,6 +180,7 @@ public class ProphetDoc
     public int Chars { get; set; }
     public int Quotes { get; set; }
     public int LinkedQuotes { get; set; }
+    public bool Assembled { get; set; }
 }
 
 public class ProphetUnrouted

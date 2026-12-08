@@ -1,5 +1,5 @@
 // Service worker: full offline reading after the first visit.
-const CACHE = 'aj-v8';
+const CACHE = 'aj-v9';
 const PRECACHE = [
     "",
     "index.html",
@@ -13,6 +13,7 @@ const PRECACHE = [
     "apple-touch-icon.png",
     "fonts/amiri-arabic.woff2",
     "data/adhkar.json",
+    "data/tasbih.json",
     "data/hadith.json",
     "data/quran-index.json",
     "data/quran/001.json",

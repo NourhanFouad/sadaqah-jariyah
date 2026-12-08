@@ -1,0 +1,198 @@
+@page "/tasbih"
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<PageTitle>عدّاد التسبيح — @SiteInfo.SiteTitle</PageTitle>
+
+<h1>عدّاد التسبيح</h1>
+
+@if (_doc is null || _doc.Items is null || _doc.Items.Count == 0)
+{
+    <p class="muted">جارٍ التحميل…</p>
+}
+else
+{
+    <p class="small muted">
+        اضغط على الدائرة مع كل تسبيحة. العدّ محفوظ على جهازك، فلا يضيع إذا أغلقت الصفحة أو أعدت تشغيل الهاتف.
+    </p>
+
+    <div class="tasbih-pick">
+        @foreach (var item in _doc.Items)
+        {
+            <button class="chip @(item == _current ? "gold" : "")" @onclick="() => SelectAsync(item)">@item.Phrase</button>
+        }
+    </div>
+
+    @if (_current is not null)
+    {
+        <div class="card tasbih-card">
+            <div class="tasbih-phrase">@_current.Phrase</div>
+
+            <button class="tasbih-count @(_pulse ? "pulse" : "")" @onclick="IncrementAsync" aria-label="تسبيحة">
+                <span class="n">@Ar(_count)</span>
+                <span class="tap">اضغط</span>
+            </button>
+
+            @if (_current.Count is int target)
+            {
+                <div class="small muted">@Ar(_count) من @Ar(target)</div>
+            }
+            else
+            {
+                <div class="small muted">@Ar(_count)</div>
+            }
+
+            <div class="tasbih-actions">
+                <button class="pill-btn" @onclick="DecrementAsync" disabled="@(_count == 0)">−١</button>
+                <button class="pill-btn" @onclick="ResetAsync" disabled="@(_count == 0)">تصفير هذا الذكر</button>
+            </div>
+
+            <div class="small muted tasbih-total">
+                إجمالي ما سبّحت به على هذا الجهاز: @Ar(_total)
+                @if (_total > 0)
+                {
+                    <button class="linkish" @onclick="ResetTotalAsync">تصفير الإجمالي</button>
+                }
+            </div>
+
+            <div class="tasbih-source small muted">
+                من <b>@_current.Chapter</b> — @_current.Section.
+                <a href="adhkar">النص كاملًا مع تخريج الكتاب</a>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private TasbihDoc? _doc;
+    private TasbihItem? _current;
+    private readonly Dictionary<string, int> _counts = new();
+    private int _total;
+    private int _index;
+    private bool _pulse;
+
+    private int _count => _current is not null && _counts.TryGetValue(_current.Phrase, out var n) ? n : 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _doc = await Http.GetFromJsonAsync<TasbihDoc>("data/tasbih.json");
+        }
+        catch
+        {
+            _doc = null;
+        }
+
+        if (_doc?.Items is null || _doc.Items.Count == 0) return;
+
+        TasbihState? saved = null;
+        try
+        {
+            saved = await JS.InvokeAsync<TasbihState?>("aj.get", "tasbih", null);
+        }
+        catch { }
+
+        if (saved?.Counts is not null)
+        {
+            foreach (var pair in saved.Counts) _counts[pair.Key] = pair.Value;
+        }
+        _total = Math.Max(0, saved?.Total ?? 0);
+        _index = Math.Clamp(saved?.Index ?? 0, 0, _doc.Items.Count - 1);
+        _current = _doc.Items[_index];
+    }
+
+    private async Task SelectAsync(TasbihItem item)
+    {
+        _current = item;
+        _index = _doc!.Items!.IndexOf(item);
+        await SaveAsync();
+    }
+
+    private async Task IncrementAsync()
+    {
+        if (_current is null) return;
+        _counts[_current.Phrase] = _count + 1;
+        _total++;
+        _pulse = true;
+        StateHasChanged();
+        await JS.InvokeVoidAsync("aj.tasbihTick");
+        await SaveAsync();
+        await Task.Delay(160);
+        _pulse = false;
+        StateHasChanged();
+    }
+
+    private async Task DecrementAsync()
+    {
+        if (_current is null || _count == 0) return;
+        _counts[_current.Phrase] = _count - 1;
+        if (_total > 0) _total--;
+        await SaveAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        if (_current is null) return;
+        _total = Math.Max(0, _total - _count);
+        _counts[_current.Phrase] = 0;
+        await SaveAsync();
+    }
+
+    private async Task ResetTotalAsync()
+    {
+        _total = 0;
+        await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("aj.set", "tasbih", new TasbihState
+            {
+                Index = _index,
+                Total = _total,
+                Counts = new Dictionary<string, int>(_counts),
+            });
+        }
+        catch { }
+    }
+
+    private static string Ar(int value)
+    {
+        const string digits = "٠١٢٣٤٥٦٧٨٩";
+        var text = value.ToString();
+        var chars = new char[text.Length];
+        for (var i = 0; i < text.Length; i++) chars[i] = digits[text[i] - '0'];
+        return new string(chars);
+    }
+
+    private sealed class TasbihDoc
+    {
+        public TasbihSource? Sources { get; set; }
+        public List<TasbihItem>? Items { get; set; }
+    }
+
+    private sealed class TasbihSource
+    {
+        public string? Book { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class TasbihItem
+    {
+        public string Phrase { get; set; } = "";
+        public int? Count { get; set; }
+        public string Source { get; set; } = "";
+        public string Chapter { get; set; } = "";
+        public string Section { get; set; } = "";
+    }
+
+    private sealed class TasbihState
+    {
+        public int Index { get; set; }
+        public int Total { get; set; }
+        public Dictionary<string, int>? Counts { get; set; }
+    }
+}

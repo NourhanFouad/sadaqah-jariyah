@@ -284,7 +284,14 @@ window.aj = (function () {
         if (tafsirBtn) tafsirLabel(tafsirBtn, false);
     });
 
-    return { get, set, remove, play, playRange, stop, pause, isPlaying, setVolume, progress, copy, scrollToId, scrollTop, tafsirAyat, playTafsir };
+    // A short vibration on each tasbih tap, where the phone supports it.
+    function tasbihTick() {
+        try {
+            if (navigator.vibrate) navigator.vibrate(12);
+        } catch (e) { }
+    }
+
+    return { get, set, remove, play, playRange, stop, pause, isPlaying, setVolume, progress, copy, scrollToId, scrollTop, tafsirAyat, playTafsir, tasbihTick };
 })();
 
 // ---------- install (PWA) ----------

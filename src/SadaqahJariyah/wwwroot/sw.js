@@ -1,5 +1,5 @@
 // Service worker: full offline reading after the first visit.
-const CACHE = 'aj-v7';
+const CACHE = 'aj-v8';
 const PRECACHE = [
     "",
     "index.html",
@@ -131,6 +131,7 @@ const PRECACHE = [
     "data/quran/114.json",
     "data/search-quran.json",
     "data/seerah.json",
+    "data/prophets/index.json",
     "data/source-quran.json"
 ];
 
@@ -197,7 +198,18 @@ self.addEventListener('fetch', (e) => {
     // Hashed framework files and data never change for a given URL.
     // Tafsir audio is fetched the first time a surah is opened and kept after
     // that, so a surah she has listened to stays available offline.
-    if (url.pathname.includes('/_framework/') || url.pathname.includes('/data/') ||
+    // The Quran text never changes for a given URL, so it stays cache-first.
+    if (url.pathname.includes('/data/quran/')) {
+        e.respondWith(cacheFirst(req));
+        return;
+    }
+    // Everything else under /data/ is content that gets updated (prophets,
+    // tafsir manifest, hadith), so revalidate and fall back to the cache.
+    if (url.pathname.includes('/data/')) {
+        e.respondWith(networkFirst(req));
+        return;
+    }
+    if (url.pathname.includes('/_framework/') ||
         url.pathname.includes('/audio/') || /\.(woff2|png|ogg)$/.test(url.pathname)) {
         e.respondWith(cacheFirst(req));
         return;

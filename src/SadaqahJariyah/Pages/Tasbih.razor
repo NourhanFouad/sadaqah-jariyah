@@ -56,7 +56,7 @@ else
             </div>
 
             <div class="tasbih-source small muted">
-                من <b>@_current.Chapter</b> — @_current.Section.
+                من <b>@_current.Section</b>@(string.IsNullOrEmpty(_current.Chapter) || _current.Chapter == _current.Section ? "" : " — " + _current.Chapter).
                 <a href="adhkar">النص كاملًا مع تخريج الكتاب</a>
             </div>
         </div>

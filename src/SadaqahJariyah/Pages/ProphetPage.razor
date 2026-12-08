@@ -43,7 +43,17 @@ else
         </div>
     }
 
-    @if (_doc.Sections.Count == 0)
+    @if (_doc.Id == "muhammad")
+    {
+        <div class="card">
+            <p class="small">
+                سيرة النبي ﷺ ليست في هذين الكتابين؛ هي في قسم السيرة النبوية على هذا الموقع،
+                من كتاب السيرة الحلبية، منسوخة حرفيًا مع رابط كل فصل.
+            </p>
+            <a class="pill-btn on" href="@($"{Nav.BaseUri}seerah")">اقرأ السيرة النبوية</a>
+        </div>
+    }
+    else if (_doc.Sections.Count == 0)
     {
         <div class="card">
             <p class="small">لا يوجد في هذين الكتابين نص عن هذا النبي.</p>
@@ -112,6 +122,16 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _loading = true;
+        if (string.Equals(Id, "muhammad", StringComparison.OrdinalIgnoreCase))
+        {
+            // The Prophet ﷺ has no chapter in these two books; his سيرة lives in the
+            // Seerah section, so this page points there instead of pretending.
+            _doc = new ProphetDoc { Id = "muhammad", Name = "محمد", Order = 25 };
+            _index = await Content.GetProphetIndexAsync();
+            _bookList = "السيرة النبوية";
+            _loading = false;
+            return;
+        }
         try
         {
             _index = await Content.GetProphetIndexAsync();

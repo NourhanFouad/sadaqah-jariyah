@@ -36,6 +36,15 @@ public class ContentService
 
     public Task<SeerahDoc> GetSeerahAsync() => GetAsync<SeerahDoc>("data/seerah.json");
 
+    public Task<List<ProphetIndexItem>> GetProphetIndexAsync() =>
+        GetAsync<List<ProphetIndexItem>>("data/prophets/index.json");
+
+    public Task<ProphetDoc> GetProphetAsync(string id) =>
+        GetAsync<ProphetDoc>($"data/prophets/{id}.json");
+
+    public Task<List<ProphetUnrouted>> GetProphetUnroutedAsync() =>
+        GetAsync<List<ProphetUnrouted>>("data/prophets/unrouted.json");
+
     public Task<AdhkarDoc> GetAdhkarAsync() => GetAsync<AdhkarDoc>("data/adhkar.json");
 
     public Task<List<SearchEntry>> GetQuranSearchAsync() =>

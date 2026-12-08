@@ -137,3 +137,52 @@ public class SourceDoc
     public SourceRef? Tafsir { get; set; }
     public Dictionary<string, object>? Stats { get; set; }
 }
+
+// ---------- قصص الأنبياء (Ibn Kathir, Qisas al-Anbiya) ----------
+
+public class ProphetIndexItem
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Order { get; set; }
+    public int Sections { get; set; }
+    public int Chars { get; set; }
+    public int Quotes { get; set; }
+    public int LinkedQuotes { get; set; }
+}
+
+public class ProphetSegment
+{
+    public string T { get; set; } = "";
+    public bool Q { get; set; }
+    public int? S { get; set; }
+    public int? A { get; set; }
+    public string? Sn { get; set; }
+}
+
+public class ProphetSection
+{
+    public string Volume { get; set; } = "";
+    public string VolumeName { get; set; } = "";
+    public string Heading { get; set; } = "";
+    public string Url { get; set; } = "";
+    public List<List<ProphetSegment>> Paras { get; set; } = new();
+}
+
+public class ProphetDoc
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Order { get; set; }
+    public List<ProphetSection> Sections { get; set; } = new();
+    public int Chars { get; set; }
+    public int Quotes { get; set; }
+    public int LinkedQuotes { get; set; }
+}
+
+public class ProphetUnrouted
+{
+    public string Volume { get; set; } = "";
+    public string Heading { get; set; } = "";
+    public int Paras { get; set; }
+}

@@ -27,12 +27,12 @@ else
         @foreach (var p in _index)
         {
             <a class="tile" href="@($"prophets/{p.Id}")">
-                <span class="ico">@(p.Sections > 0 ? "﷽" : "…")</span>
+                <span class="ico">@(p.Sections > 0 ? "📜" : "…")</span>
                 <b>@p.Name</b>
                 <span>
                     @if (p.Sections > 0)
                     {
-                        @($"{p.Sections} فصلًا — {p.Chars:N0} حرفًا")
+                        @($"{FaslText(p.Sections)} — {p.Chars:N0} حرفًا")
                     }
                     else
                     {
@@ -61,6 +61,16 @@ else
     private List<ProphetIndexItem> _index = new();
     private List<ProphetUnrouted> _unrouted = new();
     private bool _loading = true;
+
+    // Arabic counts: 1 فصل واحد, 2 فصلان, 3-10 فصول, 11+ فصلًا
+    private static string FaslText(int n) => n switch
+    {
+        0 => "لا فصول",
+        1 => "فصل واحد",
+        2 => "فصلان",
+        <= 10 => $"{n} فصول",
+        _ => $"{n} فصلًا"
+    };
 
     protected override async Task OnInitializedAsync()
     {

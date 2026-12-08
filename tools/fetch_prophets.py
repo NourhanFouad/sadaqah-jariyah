@@ -124,6 +124,15 @@ MENTIONS = {
 
 BOOK_BIDAYA = "البداية والنهاية لابن كثير"
 BOOK_TABARI = "تاريخ الطبري (تاريخ الرسل والملوك)"
+BOOK_DURR = "الدر المنثور في التفسير بالمأثور — جلال الدين السيوطي"
+
+# Tafsir pages: keep only the paragraphs that name the prophet (verbatim, with isnads).
+TAFSIR_MENTIONS = [
+    ("الدر المنثور/سورة الأنبياء", ["الكفل"], "dhulkifl", "ما ورد في ذي الكفل — سورة الأنبياء"),
+    ("الدر المنثور/سورة الأنبياء", ["اليسع"], "alyasa", "ما ورد في اليسع — سورة الأنبياء"),
+    ("الدر المنثور/سورة الأنبياء", ["إدريس"], "idris", "ما ورد في إدريس — سورة الأنبياء"),
+    ("الدر المنثور/سورة الأنبياء", ["يحيى", "زكريا"], "yahya", "ما ورد في يحيى وزكريا — سورة الأنبياء"),
+]
 BOOK_QISAS = "قصص الأنبياء لابن كثير"
 
 # Quran order. `match` routes a section of the stand-alone compilation to a prophet.
@@ -356,6 +365,21 @@ def main():
             continue
         bidaya.setdefault(pid, []).append({
             "book": BOOK_TABARI,
+            "volume": page.split("/")[-1],
+            "heading": heading,
+            "url": page_url(page),
+            "paras": mark_quotes(paras, ayahs, surah_names),
+        })
+
+    for page, needles, pid, heading in TAFSIR_MENTIONS:
+        cache = "tafsir_%s.wiki" % re.sub(r"[^\w]+", "_", page.split("/")[-1])[:30]
+        wikitext = fetch_wikitext(page, cache)
+        paras = [t for t in paragraphs(wikitext) if any(n in t for n in needles)]
+        if not paras:
+            print("  ! empty tafsir:", page, needles)
+            continue
+        bidaya.setdefault(pid, []).append({
+            "book": BOOK_DURR,
             "volume": page.split("/")[-1],
             "heading": heading,
             "url": page_url(page),

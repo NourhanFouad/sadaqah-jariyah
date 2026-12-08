@@ -3,6 +3,10 @@ name: نشر الموقع على GitHub Pages
 on:
   push:
     branches: [main]
+    # ملفات الصوت بتتضاف سورة سورة على مراحل، وكل commit فيها مكانش لازم يعيد نشر الموقع
+    # كله كل شوية. النشر بيتم مرة واحدة لما السورة تخلص (workflow_dispatch).
+    paths-ignore:
+      - 'src/SadaqahJariyah/wwwroot/audio/**'
   workflow_dispatch:
 
 permissions:

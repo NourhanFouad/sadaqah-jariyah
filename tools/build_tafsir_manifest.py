@@ -15,19 +15,39 @@ AUDIO = os.path.join(ROOT, "src/SadaqahJariyah/wwwroot/audio/tafsir")
 OUT = os.path.join(ROOT, "src/SadaqahJariyah/wwwroot/data/tafsir-audio.json")
 
 
+QURAN = os.path.join(ROOT, "src/SadaqahJariyah/wwwroot/data/quran")
+
+
+def groups(surah):
+    """Consecutive ayat that share one tafsir paragraph, as [first, last] pairs."""
+    out, start, prev, prev_i = [], None, None, None
+    for a in surah["ayahs"]:
+        text = a.get("f") or ""
+        if text != prev:
+            if start is not None:
+                out.append([start, prev_i])
+            start, prev = a["i"], text
+        prev_i = a["i"]
+    if start is not None:
+        out.append([start, prev_i])
+    return out
+
+
 def main() -> None:
     index = {}
     for name in sorted(os.listdir(AUDIO)):
         d = os.path.join(AUDIO, name)
         if not (os.path.isdir(d) and re.fullmatch(r"\d{3}", name)):
             continue
-        ayat = sorted(
-            int(m.group(1))
-            for f in os.listdir(d)
-            if (m := re.fullmatch(r"(\d{3})\.ogg", f)) and os.path.getsize(os.path.join(d, f)) > 0
-        )
-        if ayat:
-            index[str(int(name))] = ayat
+        with open(os.path.join(QURAN, name + ".json"), encoding="utf-8") as fh:
+            surah = json.load(fh)
+        spans = []
+        for first, last in groups(surah):
+            f = os.path.join(d, "%03d.ogg" % first)
+            if os.path.exists(f) and os.path.getsize(f) > 0:
+                spans.append([first, last])
+        if spans:
+            index[str(int(name))] = spans
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fh:
         json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))

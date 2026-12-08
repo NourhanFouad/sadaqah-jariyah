@@ -92,10 +92,17 @@ def main():
         outdir = os.path.join(OUT, f"{n:03d}")
         os.makedirs(outdir, exist_ok=True)
         sbytes = ssecs = schars = 0
+        prev_text = None
         for ayah in surah["ayahs"]:
             text = clean(ayah.get("f") or "")
             if not text:
                 continue
+            # The Muyassar explains short ayat in groups: consecutive ayat carry the
+            # same tafsir text. Voice it once, on the first ayah of the group, so the
+            # listener does not hear the same paragraph repeated ayah after ayah.
+            if text == prev_text and not args.force:
+                continue
+            prev_text = text
             dst = os.path.join(outdir, f"{ayah['i']:03d}.ogg")
             if os.path.exists(dst) and not args.force:
                 sbytes += os.path.getsize(dst)

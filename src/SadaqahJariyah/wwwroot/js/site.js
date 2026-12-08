@@ -237,7 +237,25 @@ window.aj = (function () {
                 tafsirManifest = r.ok ? await r.json() : {};
             } catch (e) { tafsirManifest = {}; }
         }
-        return tafsirManifest[String(surah)] || [];
+        const spans = tafsirManifest[String(surah)] || [];
+        const ayat = [];
+        for (const span of spans) {
+            if (Array.isArray(span)) {
+                for (let a = span[0]; a <= span[1]; a++) ayat.push(a);
+            } else {
+                ayat.push(span);
+            }
+        }
+        return ayat;
+    }
+
+    // The Muyassar groups short ayat: the audio for a group lives on its first ayah.
+    function tafsirStart(surah, ayah) {
+        const spans = (tafsirManifest && tafsirManifest[String(surah)]) || [];
+        for (const span of spans) {
+            if (Array.isArray(span) && ayah >= span[0] && ayah <= span[1]) return span[0];
+        }
+        return ayah;
     }
 
     function tafsirLabel(btn, playing) {
@@ -247,7 +265,7 @@ window.aj = (function () {
 
     function playTafsir(btn, surah, ayah) {
         if (!btn) return;
-        const url = tafsirUrl(surah, ayah);
+        const url = tafsirUrl(surah, tafsirStart(surah, ayah));
         const same = tafsirBtn === btn && tafsirAudio.src === url;
         if (same && !tafsirAudio.paused) { tafsirAudio.pause(); return; }
         if (tafsirBtn && tafsirBtn !== btn) tafsirLabel(tafsirBtn, false);

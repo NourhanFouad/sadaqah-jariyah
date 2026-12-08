@@ -62,7 +62,14 @@ else
             @if (_openTafsir.Contains(a.I))
             {
                 <div class="tafsir">
-                    <div class="tafsir-head">التفسير الميسر — مجمع الملك فهد</div>
+                    <div class="tafsir-head">
+                        <span>التفسير الميسر — مجمع الملك فهد</span>
+                        @if (_audioAyat.Contains(a.I))
+                        {
+                            <button class="pill-btn tafsir-play" data-label="اسمع التفسير"
+                                    onclick="aj.playTafsir(this, @Number, @a.I)">اسمع التفسير</button>
+                        }
+                    </div>
                     @if (string.IsNullOrWhiteSpace(a.F))
                     {
                         <span class="muted small">لا يوجد تفسير لهذه الآية في المصدر.</span>
@@ -177,6 +184,7 @@ else
     private bool _playing;
     private int _playingIndex = -1;
     private readonly HashSet<int> _openTafsir = new();
+    private HashSet<int> _audioAyat = new();
     private static readonly int[] AyahRepeats = { 1, 3, 5, 7, 10, 0 };
     private static readonly int[] PassOptions = { 1, 2, 3, 5, 10, 0 };
     private static readonly int[] GapOptions = { 0, 3, 5, 8 };
@@ -211,6 +219,7 @@ else
         _conceal = 0;
 
         _surah = await Content.GetSurahAsync(Number);
+        _audioAyat = new HashSet<int>(await JS.InvokeAsync<int[]>("aj.tafsirAyat", Number));
         _openTafsir.Clear();
         if (_tafsirOpen)
         {

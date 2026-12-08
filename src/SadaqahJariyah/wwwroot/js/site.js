@@ -216,7 +216,57 @@ window.aj = (function () {
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    return { get, set, remove, play, playRange, stop, pause, isPlaying, setVolume, progress, copy, scrollToId, scrollTop };
+    // ---------- tafsir audio (synthesised, one file per ayah) ----------
+    // A single shared element: starting another ayah stops the previous one, and
+    // the button that is playing carries .playing so the UI can show the state.
+    const tafsirAudio = new Audio();
+    tafsirAudio.preload = "none";
+    let tafsirBtn = null;
+    let tafsirManifest = null;
+
+    function tafsirUrl(surah, ayah) {
+        const s = String(surah).padStart(3, "0");
+        const a = String(ayah).padStart(3, "0");
+        return new URL("audio/tafsir/" + s + "/" + a + ".ogg", document.baseURI).href;
+    }
+
+    async function tafsirAyat(surah) {
+        if (!tafsirManifest) {
+            try {
+                const r = await fetch(new URL("data/tafsir-audio.json", document.baseURI).href);
+                tafsirManifest = r.ok ? await r.json() : {};
+            } catch (e) { tafsirManifest = {}; }
+        }
+        return tafsirManifest[String(surah)] || [];
+    }
+
+    function tafsirLabel(btn, playing) {
+        btn.textContent = playing ? "إيقاف" : (btn.dataset.label || "اسمع التفسير");
+        btn.classList.toggle("playing", playing);
+    }
+
+    function playTafsir(btn, surah, ayah) {
+        if (!btn) return;
+        const url = tafsirUrl(surah, ayah);
+        const same = tafsirBtn === btn && tafsirAudio.src === url;
+        if (same && !tafsirAudio.paused) { tafsirAudio.pause(); return; }
+        if (tafsirBtn && tafsirBtn !== btn) tafsirLabel(tafsirBtn, false);
+        tafsirAudio.pause();
+        tafsirAudio.src = url;
+        tafsirBtn = btn;
+        tafsirLabel(btn, true);
+        tafsirAudio.play().catch(function () { tafsirLabel(btn, false); });
+    }
+
+    tafsirAudio.addEventListener("ended", function () {
+        if (tafsirBtn) tafsirLabel(tafsirBtn, false);
+        tafsirBtn = null;
+    });
+    tafsirAudio.addEventListener("pause", function () {
+        if (tafsirBtn) tafsirLabel(tafsirBtn, false);
+    });
+
+    return { get, set, remove, play, playRange, stop, pause, isPlaying, setVolume, progress, copy, scrollToId, scrollTop, tafsirAyat, playTafsir };
 })();
 
 // ---------- install (PWA) ----------

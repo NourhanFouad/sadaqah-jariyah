@@ -380,10 +380,23 @@ footer.site-footer {
     display: flex;
     align-items: center;
     gap: .4rem;
+    flex-wrap: wrap;
     font-size: .76rem;
     color: #7a5a2c;
     font-weight: 700;
     margin-bottom: .35rem;
+}
+
+.tafsir-play {
+    margin-inline-start: auto;
+    padding: .15rem .55rem;
+    font-size: .72rem;
+}
+
+.tafsir-play.playing {
+    background: #1f6f4a;
+    color: #fff;
+    border-color: #1f6f4a;
 }
 
 /* ---------- player ---------- */

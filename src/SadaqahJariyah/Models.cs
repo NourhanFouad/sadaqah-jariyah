@@ -193,14 +193,7 @@ public class ProphetUnrouted
 // Tasbih counter (data/tasbih.json, built from the adhkar data).
 public class TasbihDoc
 {
-    public TasbihSource? Sources { get; set; }
     public List<TasbihItem>? Items { get; set; }
-}
-
-public class TasbihSource
-{
-    public string? Book { get; set; }
-    public string? Note { get; set; }
 }
 
 public class TasbihItem

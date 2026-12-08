@@ -18,7 +18,10 @@ else if (_doc is null)
 else
 {
     <p class="small"><a href="prophets">قصص الأنبياء</a> ← @_doc.Name</p>
-    <h1>@_doc.Name <span class="small muted" style="font-weight:400">عليه السلام</span></h1>
+    <h1>
+        @_doc.Name
+        <span class="small muted" style="font-weight:400">@(_doc.Id == "muhammad" ? "ﷺ" : "عليه السلام")</span>
+    </h1>
 
     <p class="small muted">
         @if (_doc.Assembled)

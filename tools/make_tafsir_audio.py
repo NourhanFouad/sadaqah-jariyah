@@ -47,10 +47,12 @@ def split_parts(text: str, limit: int = 55):
     out = []
     for part in parts:
         # Keep every part short enough that one synthesis finishes well inside a
-        # single bash call (~112s); a longer part gets killed and its work is lost.
-        while len(part) > 55:
-            out.append(part[:55])
-            part = part[55:]
+        # single bash call (~112s). At 1.4 s/char a 40-char part takes ~56s, so it
+        # survives the call even when the machine is slow; longer parts get killed
+        # and the whole part's work is lost.
+        while len(part) > 40:
+            out.append(part[:40])
+            part = part[40:]
         if part:
             out.append(part)
     return out

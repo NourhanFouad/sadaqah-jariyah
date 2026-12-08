@@ -17,7 +17,7 @@ else if (_doc is null)
 }
 else
 {
-    <p class="small"><a href="prophets">قصص الأنبياء</a> ← @_doc.Name</p>
+    <p class="small"><a href="prophets">قصص الأنبياء</a> <Icon Name="chevron-left" /> @_doc.Name</p>
     <h1>
         @_doc.Name
         <span class="small muted" style="font-weight:400">@(_doc.Id == "muhammad" ? "ﷺ" : "عليه السلام")</span>
@@ -99,7 +99,7 @@ else
     <div class="row wrap" style="justify-content:space-between;margin-top:1.2rem">
         @if (_prev is not null)
         {
-            <a class="pill-btn" href="@($"{Nav.BaseUri}prophets/{_prev.Id}")">→ @_prev.Name</a>
+            <a class="pill-btn" href="@($"{Nav.BaseUri}prophets/{_prev.Id}")"><Icon Name="chevron-right" /> @_prev.Name</a>
         }
         else
         {
@@ -107,7 +107,7 @@ else
         }
         @if (_next is not null)
         {
-            <a class="pill-btn" href="@($"{Nav.BaseUri}prophets/{_next.Id}")">@_next.Name ←</a>
+            <a class="pill-btn" href="@($"{Nav.BaseUri}prophets/{_next.Id}")">@_next.Name <Icon Name="chevron-left" /></a>
         }
     </div>
 }

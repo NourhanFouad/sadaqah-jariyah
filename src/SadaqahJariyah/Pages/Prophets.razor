@@ -27,7 +27,14 @@ else
         @foreach (var p in _index)
         {
             <a class="tile" href="@($"prophets/{p.Id}")">
-                <span class="ico">@(p.Sections > 0 ? "📜" : "…")</span>
+                <span class="ico">@if (p.Sections > 0)
+                {
+                    <Icon Name="prophets" />
+                }
+                else
+                {
+                    <text>…</text>
+                }</span>
                 <b>@p.Name</b>
                 <span>
                     @if (p.Sections > 0)
@@ -42,7 +49,7 @@ else
             </a>
         }
         <a class="tile" href="seerah">
-            <span class="ico">🌙</span>
+            <span class="ico"><Icon Name="seerah" /></span>
             <b>محمد ﷺ</b>
             <span>سيرته كاملة في قسم السيرة النبوية</span>
         </a>

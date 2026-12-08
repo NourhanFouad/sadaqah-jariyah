@@ -991,3 +991,27 @@ details.seerah-sec[open] summary {
     text-decoration: underline;
     cursor: pointer;
 }
+
+/* ---------- inline icons ---------- */
+.ic {
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.18em;
+    flex: none;
+}
+
+.tile .ico .ic {
+    width: 1em;
+    height: 1em;
+}
+
+.searchbox .ic {
+    width: 1.1em;
+    height: 1.1em;
+}
+
+.dismiss svg {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+}

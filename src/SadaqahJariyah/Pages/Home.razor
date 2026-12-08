@@ -18,38 +18,38 @@
             <b>متابعة القراءة</b><br />
             <span class="small muted">@_lastName — الآية @Prefs.LastAyah</span>
         </span>
-        <span class="chip gold">تابع ←</span>
+        <span class="chip gold">تابع <Icon Name="chevron-left" /></span>
     </a>
 }
 
 <div class="tiles">
     <a class="tile" href="quran">
-        <span class="ico">📖</span>
+        <span class="ico"><Icon Name="quran" /></span>
         <b>المصحف كاملًا</b>
         <span>١١٤ سورة بالرسم العثماني، مع التفسير الميسر والتلاوة</span>
     </a>
     <a class="tile" href="hadith">
-        <span class="ico">🕌</span>
+        <span class="ico"><Icon Name="hadith" /></span>
         <b>أحاديث صحيحة</b>
         <span>مع التصنيف والتخريج والشرح</span>
     </a>
     <a class="tile" href="seerah">
-        <span class="ico">🌙</span>
+        <span class="ico"><Icon Name="seerah" /></span>
         <b>السيرة النبوية</b>
         <span>فصول مرتبة على تسلسل الأحداث</span>
     </a>
     <a class="tile" href="prophets">
-        <span class="ico">📜</span>
+        <span class="ico"><Icon Name="prophets" /></span>
         <b>قصص الأنبياء</b>
         <span>على ترتيبهم في القرآن، من كتاب ابن كثير</span>
     </a>
     <a class="tile" href="tasbih">
-        <span class="ico">📿</span>
+        <span class="ico"><Icon Name="tasbih" /></span>
         <b>عدّاد التسبيح</b>
         <span>عدّاد بضغطة واحدة، محفوظ على جهازك ويعمل دون إنترنت</span>
     </a>
     <a class="tile" href="adhkar">
-        <span class="ico">🤲</span>
+        <span class="ico"><Icon Name="adhkar" /></span>
         <b>أذكار وأدعية</b>
         <span>من حصن المسلم وأدعية قرآنية</span>
     </a>
@@ -84,7 +84,18 @@
             <span class="small muted">حمّل نصوص المصحف مرة واحدة لتقرأها بلا إنترنت.</span>
         </div>
         <button class="pill-btn" @onclick="DownloadAsync" disabled="@_downloading">
-            @(_downloading ? $"{_progress} / 114" : _downloaded ? "تم التحميل ✓" : "تحميل")
+            @if (_downloading)
+            {
+                @($"{_progress} / 114")
+            }
+            else if (_downloaded)
+            {
+                <text>تم التحميل</text> <Icon Name="check" />
+            }
+            else
+            {
+                <text>تحميل</text>
+            }
         </button>
     </div>
     @if (_downloading)

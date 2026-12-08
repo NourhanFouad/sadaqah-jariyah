@@ -39,7 +39,14 @@ else
             @(_tafsirOpen ? "إخفاء التفسير" : "إظهار التفسير")
         </button>
         <button class="pill-btn" @onclick="ToggleBookmark">
-            @(_bookmarked ? "★ في المفضلة" : "☆ أضف للمفضلة")
+            @if (_bookmarked)
+            {
+                <Icon Name="star-filled" /> <text>في المفضلة</text>
+            }
+            else
+            {
+                <Icon Name="star" /> <text>أضف للمفضلة</text>
+            }
         </button>
         <span class="chip">التفسير: التفسير الميسر</span>
     </div>
@@ -50,7 +57,7 @@ else
             <div class="ayah-text @ConcealClass(a)">@a.T</div>
             <div class="ayah-bar">
                 <span class="ayah-num">@a.I</span>
-                <button class="pill-btn" @onclick="() => PlayFrom(a.I - 1)">▶ تلاوة</button>
+                <button class="pill-btn" @onclick="() => PlayFrom(a.I - 1)"><Icon Name="play" /> تلاوة</button>
                 @if (!string.IsNullOrWhiteSpace(a.F))
                 {
                     <button class="pill-btn" @onclick="() => ToggleTafsir(a.I)">
@@ -117,16 +124,16 @@ else
                     <div class="chips">
                         <label class="num">من <input type="number" inputmode="numeric" min="1" max="@_surah.Count" @bind="_rangeFrom" @bind:event="onchange" /></label>
                         <label class="num">إلى <input type="number" inputmode="numeric" min="1" max="@_surah.Count" @bind="_rangeTo" @bind:event="onchange" /></label>
-                        <button class="chip on" @onclick="PlayRangeAsync">▶ شغّل المقطع</button>
+                        <button class="chip on" @onclick="PlayRangeAsync"><Icon Name="play" /> شغّل المقطع</button>
                         <button class="chip" @onclick="PlayWholeSurahAsync">السورة كاملة</button>
                     </div>
                 </div>
                 <div class="repeat-row">
                     <span class="repeat-label">التسميع</span>
                     <div class="chips">
-                        <button class="chip @(_mode == ModeListen ? "on" : "")" @onclick="() => SetModeAsync(ModeListen)">🎧 استماع</button>
-                        <button class="chip @(_mode == ModeConceal ? "on" : "")" @onclick="() => SetModeAsync(ModeConceal)">👁 حجب تدريجي</button>
-                        <button class="chip @(_mode == ModeRecite ? "on" : "")" @onclick="() => SetModeAsync(ModeRecite)">🗣 آية بآية</button>
+                        <button class="chip @(_mode == ModeListen ? "on" : "")" @onclick="() => SetModeAsync(ModeListen)"><Icon Name="listen" /> استماع</button>
+                        <button class="chip @(_mode == ModeConceal ? "on" : "")" @onclick="() => SetModeAsync(ModeConceal)"><Icon Name="conceal" /> حجب تدريجي</button>
+                        <button class="chip @(_mode == ModeRecite ? "on" : "")" @onclick="() => SetModeAsync(ModeRecite)"><Icon Name="recite" /> آية بآية</button>
                     </div>
                 </div>
                 <div class="repeat-row">
@@ -147,10 +154,17 @@ else
         }
         <div class="player-inner">
             <button class="pill-btn @(_playing ? "on" : "")" @onclick="TogglePlay">
-                @(_playing ? "⏸ إيقاف" : "▶ تشغيل السورة")
+                @if (_playing)
+            {
+                <Icon Name="pause" /> <text>إيقاف</text>
+            }
+            else
+            {
+                <Icon Name="play" /> <text>تشغيل السورة</text>
+            }
             </button>
             <button class="pill-btn @(_repeatOpen ? "on" : "")" @onclick="() => _repeatOpen = !_repeatOpen">
-                🔁 @RepeatSummary()
+                <Icon Name="repeat" /> @RepeatSummary()
             </button>
             <select @bind="_reciter" @bind:after="OnReciterChanged">
                 @foreach (var r in Reciters)

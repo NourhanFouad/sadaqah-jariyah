@@ -96,6 +96,23 @@ BIDAYA = [
     ("البداية والنهاية/الجزء الثاني/ذكر رفع عيسى عليه السلام إلى السماء", "isa"),
     ("البداية والنهاية/الجزء الثاني/ذكر صفة عيسى عليه السلام وشمائله وفضائله", "isa"),
     ("البداية والنهاية/الجزء الثاني/فصل اختلاف أصحاب المسيح في رفع عيسى إلى السماء.", "isa"),
+    # الجزء السادس: أبواب «القول فيما أوتي ...» من دلائل النبوة، وفيه زيادات على القصص
+    ("البداية والنهاية/الجزء السادس/القول فيما أعطي إدريس عليه السلام", "idris"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي نوح عليه السلام", "nuh"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي هود عليه السلام", "hud"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي صالح عليه السلام", "salih"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي إبراهيم الخليل عليه السلام", "ibrahim"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي موسى عليه السلام", "musa"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي داود عليه السلام", "dawud"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي سليمان بن داود عليه السلام", "sulayman"),
+    ("البداية والنهاية/الجزء السادس/القول فيما أوتي عيسى بن مريم عليه السلام", "isa"),
+    ("البداية والنهاية/الجزء التاسع/الكلام على ما يتعلق برأس يحيى بن زكريا عليهما السلام", "yahya"),
+]
+
+# تاريخ الطبري (تاريخ الرسل والملوك), read by section.
+TABARI = [
+    ("تاريخ الطبري/الجزء الأول", "57", "إلياس واليسع عليهما السلام", "alyasa"),
+    ("تاريخ الطبري/الجزء الأول", "57", "إلياس واليسع عليهما السلام", "ilyas"),
 ]
 
 # Prophets the two books fold into another prophet's story. Their page carries the
@@ -106,6 +123,7 @@ MENTIONS = {
 }
 
 BOOK_BIDAYA = "البداية والنهاية لابن كثير"
+BOOK_TABARI = "تاريخ الطبري (تاريخ الرسل والملوك)"
 BOOK_QISAS = "قصص الأنبياء لابن كثير"
 
 # Quran order. `match` routes a section of the stand-alone compilation to a prophet.
@@ -167,6 +185,20 @@ def fetch_wikitext(page, cache_name):
     if os.path.exists(path) and os.path.getsize(path) > 200:
         return open(path, encoding="utf-8").read()
     data = api({"action": "parse", "page": page, "prop": "wikitext", "format": "json", "formatversion": "2"})
+    text = data["parse"]["wikitext"]
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    time.sleep(0.4)
+    return text
+
+
+def fetch_section(page, index, cache_name):
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, cache_name)
+    if os.path.exists(path) and os.path.getsize(path) > 200:
+        return open(path, encoding="utf-8").read()
+    data = api({"action": "parse", "page": page, "section": index, "prop": "wikitext",
+                "format": "json", "formatversion": "2"})
     text = data["parse"]["wikitext"]
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
@@ -311,6 +343,21 @@ def main():
             "book": BOOK_BIDAYA,
             "volume": page.split("/")[1],
             "heading": page.split("/")[-1],
+            "url": page_url(page),
+            "paras": mark_quotes(paras, ayahs, surah_names),
+        })
+
+    for page, index, heading, pid in TABARI:
+        cache = "tabari_%s_%s.wiki" % (re.sub(r"[^\w]+", "_", page.split("/")[-1])[:30], index)
+        wikitext = fetch_section(page, index, cache)
+        paras = paragraphs(wikitext)
+        if not paras:
+            print("  ! empty tabari:", page, index)
+            continue
+        bidaya.setdefault(pid, []).append({
+            "book": BOOK_TABARI,
+            "volume": page.split("/")[-1],
+            "heading": heading,
             "url": page_url(page),
             "paras": mark_quotes(paras, ayahs, surah_names),
         })

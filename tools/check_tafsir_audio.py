@@ -31,7 +31,13 @@ def main(numbers):
     for n in numbers:
         surah = json.load(open(os.path.join(DATA, f"{n:03d}.json"), encoding="utf-8"))
         rates, rows = [], []
+        # The Muyassar groups short ayat: only the first ayah of a group has audio.
+        prev_f, expected = None, []
         for a in surah["ayahs"]:
+            if a.get("f") != prev_f:
+                expected.append(a)
+                prev_f = a.get("f")
+        for a in expected:
             p = os.path.join(AUDIO, f"{n:03d}", f"{a['i']:03d}.ogg")
             chars = len(a.get("f") or "")
             if not os.path.exists(p):

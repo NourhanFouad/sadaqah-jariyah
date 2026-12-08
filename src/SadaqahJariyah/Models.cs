@@ -189,3 +189,32 @@ public class ProphetUnrouted
     public string Heading { get; set; } = "";
     public int Paras { get; set; }
 }
+
+// Tasbih counter (data/tasbih.json, built from the adhkar data).
+public class TasbihDoc
+{
+    public TasbihSource? Sources { get; set; }
+    public List<TasbihItem>? Items { get; set; }
+}
+
+public class TasbihSource
+{
+    public string? Book { get; set; }
+    public string? Note { get; set; }
+}
+
+public class TasbihItem
+{
+    public string Phrase { get; set; } = "";
+    public int? Count { get; set; }
+    public string Source { get; set; } = "";
+    public string Chapter { get; set; } = "";
+    public string Section { get; set; } = "";
+}
+
+public class TasbihState
+{
+    public int Index { get; set; }
+    public int Total { get; set; }
+    public Dictionary<string, int>? Counts { get; set; }
+}

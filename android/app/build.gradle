@@ -14,17 +14,18 @@ android {
         versionName "1.0"
     }
 
-    // The signing key lives in android/keystore.p12 and is committed on purpose:
-    // this app is installed by sideloading, and a stable key means a newer build
-    // installs over the old one instead of forcing an uninstall. It is not a
-    // Google Play upload key.
+    // Release keys are held outside this checkout. Never add them to Git.
+    def releaseKeystore = System.getenv("SADAQAH_KEYSTORE_PATH")
+    def releasePassword = System.getenv("SADAQAH_KEYSTORE_PASSWORD")
     signingConfigs {
         release {
-            storeFile file("../keystore.p12")
-            storeType "PKCS12"
-            storePassword "REDACTED_ANDROID_SIGNING_SECRET"
-            keyAlias "sadaqah"
-            keyPassword "REDACTED_ANDROID_SIGNING_SECRET"
+            if (releaseKeystore && releasePassword) {
+                storeFile file(releaseKeystore)
+                storeType "PKCS12"
+                storePassword releasePassword
+                keyAlias "sadaqah"
+                keyPassword releasePassword
+            }
         }
     }
 

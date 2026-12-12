@@ -58,6 +58,21 @@ def split_parts(text: str, limit: int = 55):
     return out
 
 
+def groups(surah):
+    """Consecutive ayat that share one tafsir paragraph, as [first, last] pairs."""
+    out, start, prev, prev_i = [], None, None, None
+    for a in surah["ayahs"]:
+        text = a.get("f") or ""
+        if text != prev:
+            if start is not None:
+                out.append([start, prev_i])
+            start, prev = a["i"], text
+        prev_i = a["i"]
+    if start is not None:
+        out.append([start, prev_i])
+    return out
+
+
 def ok_wav(path: str) -> bool:
     """A part file left by a killed run can be truncated; never reuse one."""
     try:
@@ -79,6 +94,10 @@ def main():
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--budget", type=float, default=0,
                     help="stop cleanly after this many seconds of work")
+    ap.add_argument("--ayah-from", dest="ayah_from", type=int, default=1,
+                    help="first ayah to voice inside the surah range")
+    ap.add_argument("--ayah-to", dest="ayah_to", type=int, default=0,
+                    help="last ayah to voice inside the surah range (0 = end)")
     args = ap.parse_args()
 
     if args.engine == "piper":
@@ -97,6 +116,16 @@ def main():
         os.makedirs(outdir, exist_ok=True)
         sbytes = ssecs = schars = 0
         prev_text = None
+        # Voice only the requested ayah window, but never split a commentary
+        # group: a group that overlaps the window is voiced whole, on its first
+        # ayah, so the paragraph is heard as the source wrote it.
+        wanted = set()
+        for first, last in groups(surah):
+            if last < args.ayah_from:
+                continue
+            if args.ayah_to and first > args.ayah_to:
+                continue
+            wanted.add(first)
         for ayah in surah["ayahs"]:
             text = clean(ayah.get("f") or "")
             if not text:
@@ -107,6 +136,8 @@ def main():
             if text == prev_text and not args.force:
                 continue
             prev_text = text
+            if ayah["i"] not in wanted:
+                continue
             dst = os.path.join(outdir, f"{ayah['i']:03d}.ogg")
             if os.path.exists(dst) and not args.force:
                 sbytes += os.path.getsize(dst)
